@@ -110,7 +110,7 @@ namespace ExcelTool2016
             // 
             // btnPrefixSuffix
             // 
-            this.btnPrefixSuffix.Label = "Text Prefix,S";
+            this.btnPrefixSuffix.Label = "Thêm chữ";
             this.btnPrefixSuffix.Name = "btnPrefixSuffix";
             this.btnPrefixSuffix.ShowImage = true;
             this.btnPrefixSuffix.Click += new Microsoft.Office.Tools.Ribbon.RibbonControlEventHandler(this.btnPrefixSuffix_Click);
