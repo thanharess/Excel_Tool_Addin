@@ -43,6 +43,8 @@ namespace ExcelTool2016
             this.btnTextList = this.Factory.CreateRibbonButton();
             this.btnFindReplace = this.Factory.CreateRibbonButton();
             this.btnPrefixSuffix = this.Factory.CreateRibbonButton();
+            this.E_Data = this.Factory.CreateRibbonGroup();
+            this.button1 = this.Factory.CreateRibbonButton();
             this.groupRange = this.Factory.CreateRibbonGroup();
             this.btnRangeSample = this.Factory.CreateRibbonButton();
             this.groupSkill = this.Factory.CreateRibbonGroup();
@@ -55,6 +57,7 @@ namespace ExcelTool2016
             this.button1 = this.Factory.CreateRibbonButton();
             this.tab1.SuspendLayout();
             this.groupText.SuspendLayout();
+            this.E_Data.SuspendLayout();
             this.groupRange.SuspendLayout();
             this.groupSkill.SuspendLayout();
             this.groupAuto.SuspendLayout();
@@ -118,6 +121,19 @@ namespace ExcelTool2016
             this.btnPrefixSuffix.Name = "btnPrefixSuffix";
             this.btnPrefixSuffix.ShowImage = true;
             this.btnPrefixSuffix.Click += new Microsoft.Office.Tools.Ribbon.RibbonControlEventHandler(this.btnPrefixSuffix_Click);
+            // 
+            // E_Data
+            // 
+            this.E_Data.Items.Add(this.button1);
+            this.E_Data.Label = "Data";
+            this.E_Data.Name = "E_Data";
+            // 
+            // button1
+            // 
+            this.button1.Label = "Thêm chữ";
+            this.button1.Name = "button1";
+            this.button1.ShowImage = true;
+            this.button1.Click += new Microsoft.Office.Tools.Ribbon.RibbonControlEventHandler(this.btnPrefixSuffix_Click);
             // 
             // groupRange
             // 
@@ -190,6 +206,8 @@ namespace ExcelTool2016
             this.tab1.PerformLayout();
             this.groupText.ResumeLayout(false);
             this.groupText.PerformLayout();
+            this.E_Data.ResumeLayout(false);
+            this.E_Data.PerformLayout();
             this.groupRange.ResumeLayout(false);
             this.groupRange.PerformLayout();
             this.groupSkill.ResumeLayout(false);
