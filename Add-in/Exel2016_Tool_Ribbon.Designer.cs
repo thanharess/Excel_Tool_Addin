@@ -103,7 +103,7 @@ namespace ExcelTool2016
             // 
             // btnFindReplace
             // 
-            this.btnFindReplace.Label = "Text Replace";
+            this.btnFindReplace.Label = "Thay chữ";
             this.btnFindReplace.Name = "btnFindReplace";
             this.btnFindReplace.ShowImage = true;
             this.btnFindReplace.Click += new Microsoft.Office.Tools.Ribbon.RibbonControlEventHandler(this.btnFindReplace_Click);
