@@ -2,7 +2,6 @@
 using System.Collections.Generic;
 using System.Drawing;
 using System.Linq;
-using System.Text;
 using System.Windows.Forms;
 using Excel = Microsoft.Office.Interop.Excel;
 using ExcelTool2016.Commands;
@@ -349,46 +348,24 @@ namespace ExcelTool2016.data
             {
                 Excel.Range startCell = app.Range[txtDestination.Text];
                 bool isRow = rbRow.Checked;
-                int count = clbItems.CheckedItems.Count;
-                var output = new StringBuilder();
+                int idx = 0;
 
                 // Tắt cập nhật màn hình để ghi nhanh hơn
                 app.ScreenUpdating = false;
 
                 foreach (var item in clbItems.CheckedItems)
                 {
-                    if (output.Length > 0)
-                        output.Append(isRow ? "\t" : "\r\n");
+                    if (isRow)
+                        startCell.Offset[0, idx].Value2 = item.ToString();
+                    else
+                        startCell.Offset[idx, 0].Value2 = item.ToString();
 
-                    output.Append(item.ToString()
-                        .Replace("\t", " ")
-                        .Replace("\r\n", " ")
-                        .Replace("\n", " "));
-                }
-
-                IDataObject oldClipboard = null;
-                try { oldClipboard = Clipboard.GetDataObject(); } catch { }
-
-                try
-                {
-                    // PasteSpecial là một thao tác của Excel nên vẫn hoàn tác được bằng Ctrl+Z.
-                    Clipboard.SetText(output.ToString());
-                    Excel.Range destination = isRow
-                        ? startCell.Resize[1, count]
-                        : startCell.Resize[count, 1];
-                    destination.PasteSpecial(Excel.XlPasteType.xlPasteValues);
-                }
-                finally
-                {
-                    if (oldClipboard != null)
-                    {
-                        try { Clipboard.SetDataObject(oldClipboard); } catch { }
-                    }
+                    idx++;
                 }
 
                 app.ScreenUpdating = true;
 
-                MessageBox.Show($"Đã xuất thành công {count} mục. Có thể nhấn Ctrl+Z để hoàn tác.", "Hoàn tất", MessageBoxButtons.OK, MessageBoxIcon.Information);
+                MessageBox.Show($"Đã xuất thành công {idx} mục.", "Hoàn tất", MessageBoxButtons.OK, MessageBoxIcon.Information);
                 this.Close();
             }
             catch (Exception ex)

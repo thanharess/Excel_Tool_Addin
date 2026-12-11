@@ -1,10 +1,11 @@
 ﻿using ExcelTool2016;
-using ExcelTool2016.text;
-using ExcelTool2016.Commands;
 using ExcelTool2016.auto;
+using ExcelTool2016.Commands;
+using ExcelTool2016.data;
 using ExcelTool2016.range;
 using ExcelTool2016.sample;
 using ExcelTool2016.skill;
+using ExcelTool2016.text;
 using Microsoft.Office.Tools.Ribbon;
 using System;
 using Excel = Microsoft.Office.Interop.Excel;
@@ -14,7 +15,7 @@ namespace ExcelTool2016
     public partial class ExcelTool2016_Tool_ribbon
     {
         private ToggleCaseCommand toggleCaseCommand;
-            private NumberingCommand numberingCommand;
+        private NumberingCommand numberingCommand;
         private TextListCommand textListCommand;
         private PrefixSuffixCommand prefixSuffixCommand;
         private FindReplaceCommand findReplaceCommand;
@@ -22,7 +23,8 @@ namespace ExcelTool2016
         private SkillSampleCommand skillSampleCommand;
         private AutoSampleCommand autoSampleCommand;
         private SampleButtonCommand sampleButtonCommand;
-       
+        private UniqueTextCommand uniqueTextCommand;
+
         private void ExcelTool2016_Tool_ribbon_Load(object sender, RibbonUIEventArgs e)
         {
             InitializeCommands();
@@ -33,12 +35,7 @@ namespace ExcelTool2016
             toggleCaseCommand.Execute();
         }
 
-        private void button1_Click(object sender, RibbonControlEventArgs e)
-        {
-            btnToggleCase_Click(sender, e);
-        }
-
-                     private void btnNumbering_Click(object sender, RibbonControlEventArgs e)
+        private void btnNumbering_Click(object sender, RibbonControlEventArgs e)
         {
             numberingCommand.Execute();
         }
@@ -47,15 +44,23 @@ namespace ExcelTool2016
         {
             textListCommand.Execute();
         }
-       
+
         private void btnPrefixSuffix_Click(object sender, RibbonControlEventArgs e)
         {
             prefixSuffixCommand.Execute();
         }
+
         private void btnFindReplace_Click(object sender, RibbonControlEventArgs e)
         {
             findReplaceCommand.Execute();
         }
+
+        private void btnUniqueText_Click(object sender, RibbonControlEventArgs e)
+        {
+            // SỬA LỖI TẠI ĐÂY: Gọi hàm thực thi thay vì gọi lại chính nó
+            uniqueTextCommand.Execute();
+        }
+
         private void btnRangeSample_Click(object sender, RibbonControlEventArgs e)
         {
             rangeSampleCommand.Execute();
@@ -76,9 +81,6 @@ namespace ExcelTool2016
             sampleButtonCommand.Execute();
         }
 
-     
-         
-
         private void InitializeCommands()
         {
             if (toggleCaseCommand != null)
@@ -88,7 +90,7 @@ namespace ExcelTool2016
 
             Excel.Application excelApplication = Globals.ThisAddIn.Application;
             toggleCaseCommand = new ToggleCaseCommand(excelApplication);
-                     numberingCommand = new NumberingCommand(excelApplication);
+            numberingCommand = new NumberingCommand(excelApplication);
             textListCommand = new TextListCommand(excelApplication);
             rangeSampleCommand = new RangeSampleCommand();
             skillSampleCommand = new SkillSampleCommand();
@@ -96,7 +98,7 @@ namespace ExcelTool2016
             sampleButtonCommand = new SampleButtonCommand();
             prefixSuffixCommand = new PrefixSuffixCommand(excelApplication);
             findReplaceCommand = new FindReplaceCommand(excelApplication);
-
+            uniqueTextCommand = new UniqueTextCommand(excelApplication);
         }
     }
 }

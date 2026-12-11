@@ -101,9 +101,7 @@
   -->
   <ItemGroup>
     <Reference Include="Accessibility" />
-    <Reference Include="System">
-      <HintPath>..\..\..\..\..\..\Program Files (x86)\Reference Assemblies\Microsoft\Framework\.NETFramework\v4.7.2\System.dll</HintPath>
-    </Reference>
+    <Reference Include="System" />
     <Reference Include="System.Data" />
     <Reference Include="System.Drawing" />
     <Reference Include="System.Windows.Forms" />
@@ -190,7 +188,7 @@
   <ItemGroup>
     <Compile Include="Add-in\Auto\Auto_ribbon.cs" />
     <Compile Include="Add-in\Auto\AutoSampleCommand.cs" />
-    <Compile Include="Add-in\Loc_chu.cs" />
+    <Compile Include="Add-in\Data\Loc_chu.cs" />
     <Compile Include="Add-in\Range\Range_button.cs" />
     <Compile Include="Add-in\Range\RangeSampleCommand.cs" />
     <Compile Include="Add-in\Skill\Skill_ribbon.cs" />
@@ -216,6 +214,7 @@
     <Compile Include="Add-in\Text\Button\Change_Upper_leter.cs">
       <SubType>Code</SubType>
     </Compile>
+    <None Include="Add-in\ExcelTool2016_TemporaryKey.pfx" />
     <None Include="Add-in\Text\Button\ThisAddIn.Designer.xml">
       <DependentUpon>Change_Upper_leter.cs</DependentUpon>
     </None>
@@ -240,7 +239,6 @@
       <AutoGen>True</AutoGen>
       <DependentUpon>Resources.resx</DependentUpon>
     </Compile>
-    <None Include="ExcelTool2016_TemporaryKey.pfx" />
     <None Include="Properties\Settings.settings">
       <Generator>SettingsSingleFileGenerator</Generator>
       <LastGenOutput>Settings.Designer.cs</LastGenOutput>

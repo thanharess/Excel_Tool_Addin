@@ -43,6 +43,8 @@ namespace ExcelTool2016
             this.btnTextList = this.Factory.CreateRibbonButton();
             this.btnFindReplace = this.Factory.CreateRibbonButton();
             this.btnPrefixSuffix = this.Factory.CreateRibbonButton();
+            this.E_Data = this.Factory.CreateRibbonGroup();
+            this.btnUniqueText = this.Factory.CreateRibbonButton();
             this.groupRange = this.Factory.CreateRibbonGroup();
             this.btnRangeSample = this.Factory.CreateRibbonButton();
             this.groupSkill = this.Factory.CreateRibbonGroup();
@@ -53,6 +55,7 @@ namespace ExcelTool2016
             this.btnSampleTemplate = this.Factory.CreateRibbonButton();
             this.tab1.SuspendLayout();
             this.groupText.SuspendLayout();
+            this.E_Data.SuspendLayout();
             this.groupRange.SuspendLayout();
             this.groupSkill.SuspendLayout();
             this.groupAuto.SuspendLayout();
@@ -63,6 +66,7 @@ namespace ExcelTool2016
             // 
             this.tab1.ControlId.ControlIdType = Microsoft.Office.Tools.Ribbon.RibbonControlIdType.Office;
             this.tab1.Groups.Add(this.groupText);
+            this.tab1.Groups.Add(this.E_Data);
             this.tab1.Groups.Add(this.groupRange);
             this.tab1.Groups.Add(this.groupSkill);
             this.tab1.Groups.Add(this.groupAuto);
@@ -85,7 +89,7 @@ namespace ExcelTool2016
             this.Text.Label = "Đổi hoa ↔ thường";
             this.Text.Name = "Text";
             this.Text.ShowImage = true;
-            this.Text.Click += new Microsoft.Office.Tools.Ribbon.RibbonControlEventHandler(this.button1_Click);
+            this.Text.Click += new Microsoft.Office.Tools.Ribbon.RibbonControlEventHandler(this.btnToggleCase_Click);
             // 
             // btnNumbering
             // 
@@ -114,6 +118,19 @@ namespace ExcelTool2016
             this.btnPrefixSuffix.Name = "btnPrefixSuffix";
             this.btnPrefixSuffix.ShowImage = true;
             this.btnPrefixSuffix.Click += new Microsoft.Office.Tools.Ribbon.RibbonControlEventHandler(this.btnPrefixSuffix_Click);
+            // 
+            // E_Data
+            // 
+            this.E_Data.Items.Add(this.btnUniqueText);
+            this.E_Data.Label = "Data";
+            this.E_Data.Name = "E_Data";
+            // 
+            // btnUniqueText
+            // 
+            this.btnUniqueText.Label = "Loc Data";
+            this.btnUniqueText.Name = "btnUniqueText";
+            this.btnUniqueText.ShowImage = true;
+            this.btnUniqueText.Click += new Microsoft.Office.Tools.Ribbon.RibbonControlEventHandler(this.btnUniqueText_Click);
             // 
             // groupRange
             // 
@@ -173,6 +190,8 @@ namespace ExcelTool2016
             this.tab1.PerformLayout();
             this.groupText.ResumeLayout(false);
             this.groupText.PerformLayout();
+            this.E_Data.ResumeLayout(false);
+            this.E_Data.PerformLayout();
             this.groupRange.ResumeLayout(false);
             this.groupRange.PerformLayout();
             this.groupSkill.ResumeLayout(false);
@@ -202,6 +221,8 @@ namespace ExcelTool2016
         internal Microsoft.Office.Tools.Ribbon.RibbonButton btnSampleTemplate;
         internal Microsoft.Office.Tools.Ribbon.RibbonButton btnFindReplace;
         internal Microsoft.Office.Tools.Ribbon.RibbonButton btnPrefixSuffix;
+        internal Microsoft.Office.Tools.Ribbon.RibbonGroup E_Data;
+        internal Microsoft.Office.Tools.Ribbon.RibbonButton btnUniqueText;
     }
 
 }
