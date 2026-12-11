@@ -110,14 +110,9 @@ namespace ExcelTool2016.text
     {
         public BufferedListBox()
         {
-            // Bật double-buffer cho ListBox (mặc định ListBox không có thuộc tính này public)
-            DoubleBuffered = true;
-
-            // Tối ưu hóa việc vẽ để không bị chớp giật
-            SetStyle(ControlStyles.OptimizedDoubleBuffer |
-                     ControlStyles.AllPaintingInWmPaint |
-                     ControlStyles.UserPaint, true);
-            UpdateStyles();
+            // Chỉ cần DoubleBuffered là đủ để không bị chớp giật
+            // Tuyệt đối KHÔNG dùng SetStyle(UserPaint) vì sẽ gây lỗi mất chữ
+            this.DoubleBuffered = true;
         }
     }
 
@@ -143,7 +138,7 @@ namespace ExcelTool2016.text
 
         private readonly Excel.Application excelApplication;
         private readonly List<string> snippets;
-        private readonly BufferedListBox listBox; // Dùng class custom thay cho ListBox thường
+        private readonly BufferedListBox listBox;
         private readonly TextBox inputBox;
         private readonly Label emptyLabel;
         private readonly Label countLabel;
@@ -168,6 +163,7 @@ namespace ExcelTool2016.text
             Font = new Font("Segoe UI", 9.75F);
             BackColor = C_FormBg;
             KeyPreview = true;
+            AutoScaleMode = AutoScaleMode.Dpi; // Hỗ trợ màn hình 125%, 150%
 
             TopMost = true;
 
@@ -255,11 +251,12 @@ namespace ExcelTool2016.text
                 Font = new Font("Segoe UI", 11F),
                 BorderStyle = BorderStyle.None,
                 DrawMode = DrawMode.OwnerDrawFixed,
-                ItemHeight = 34,
+                ItemHeight = 36, // Tăng nhẹ chiều cao để chữ hiển thị thoáng
                 IntegralHeight = false,
                 BackColor = C_White,
                 SelectionMode = SelectionMode.One,
-                Cursor = Cursors.Hand // Đổi con trỏ I-Beam thành hình bàn tay
+                Cursor = Cursors.Hand
+                // Đã bỏ ScrollAlwaysVisible
             };
             listBox.DrawItem += ListBox_DrawItem;
             listBox.DoubleClick += (s, e) => InsertToCurrentSelection();
@@ -272,18 +269,15 @@ namespace ExcelTool2016.text
                 }
             };
 
-            // Tối ưu sự kiện chuột để không chớp nháy
             listBox.MouseMove += (s, e) =>
             {
                 int idx = listBox.IndexFromPoint(e.Location);
                 if (idx == hoverIndex) return;
 
-                // Vẽ lại dòng cũ
                 if (hoverIndex >= 0 && hoverIndex < listBox.Items.Count)
                 {
                     listBox.Invalidate(listBox.GetItemRectangle(hoverIndex));
                 }
-                // Vẽ lại dòng mới
                 if (idx >= 0)
                 {
                     listBox.Invalidate(listBox.GetItemRectangle(idx));
@@ -558,14 +552,17 @@ namespace ExcelTool2016.text
                                     : C_White;
             Color fore = isSelected ? C_White : C_Text;
 
+            // 1. Tô màu nền
             using (var brush = new SolidBrush(back))
                 e.Graphics.FillRectangle(brush, e.Bounds);
 
+            // 2. Vẽ chữ
             string text = listBox.Items[e.Index].ToString();
             var textRect = new Rectangle(
                 e.Bounds.X + 14, e.Bounds.Y,
                 e.Bounds.Width - 28, e.Bounds.Height);
 
+            // Sửa lỗi mất chữ: Dùng listBox.Font thay vì e.Font
             using (var brush = new SolidBrush(fore))
             using (var sf = new StringFormat
             {
@@ -574,7 +571,7 @@ namespace ExcelTool2016.text
                 FormatFlags = StringFormatFlags.NoWrap
             })
             {
-                e.Graphics.DrawString(text, e.Font, brush, textRect, sf);
+                e.Graphics.DrawString(text, listBox.Font, brush, textRect, sf);
             }
         }
 
@@ -606,7 +603,13 @@ namespace ExcelTool2016.text
             snippets.Add(text);
             TextListStore.Save(snippets);
             RefreshList();
-            listBox.SelectedItem = text;
+
+            // Sửa lỗi khoảng trắng: Bỏ listBox.TopIndex
+            if (listBox.Items.Count > 0)
+            {
+                listBox.SelectedIndex = listBox.Items.Count - 1;
+            }
+
             inputBox.Clear();
             listBox.Focus();
             SetStatus("Đã thêm \"" + text + "\" vào danh sách.", isError: false);
