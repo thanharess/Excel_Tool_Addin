@@ -190,6 +190,7 @@
   <ItemGroup>
     <Compile Include="Add-in\Auto\Auto_ribbon.cs" />
     <Compile Include="Add-in\Auto\AutoSampleCommand.cs" />
+    <Compile Include="Add-in\Loc_chu.cs" />
     <Compile Include="Add-in\Range\Range_button.cs" />
     <Compile Include="Add-in\Range\RangeSampleCommand.cs" />
     <Compile Include="Add-in\Skill\Skill_ribbon.cs" />
@@ -203,6 +204,7 @@
     </Compile>
     <Compile Include="Add-in\Text\FindReplaceCommand.cs" />
     <Compile Include="Add-in\Text\PrefixSuffixCommand.cs" />
+    <Compile Include="Commands\ExcelUndoManager.cs" />
     <Compile Include="Commands\TextEditHelper.cs" />
     <Compile Include="ThisAddIn.Designer.cs">
       <DependentUpon>ThisAddIn.Designer.xml</DependentUpon>
