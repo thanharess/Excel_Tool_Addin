@@ -2,6 +2,7 @@
 using System.Collections.Generic;
 using System.Drawing;
 using System.Linq;
+using System.Text;
 using System.Windows.Forms;
 using Excel = Microsoft.Office.Interop.Excel;
 using ExcelTool2016.Commands;
@@ -21,7 +22,6 @@ namespace ExcelTool2016.data
         {
             try
             {
-                // 1. Kiểm tra vùng chọn
                 Excel.Range selection = app.Selection as Excel.Range;
                 if (selection == null)
                 {
@@ -29,7 +29,6 @@ namespace ExcelTool2016.data
                     return;
                 }
 
-                // 2. Trích xuất dữ liệu thô
                 var rawItems = new List<string>();
                 object rawValue = selection.Value2;
                 if (rawValue != null)
@@ -43,7 +42,11 @@ namespace ExcelTool2016.data
                             for (int c = 1; c <= cols; c++)
                             {
                                 if (values[r, c] != null)
-                                    rawItems.Add(values[r, c].ToString());
+                                {
+                                    string text = values[r, c].ToString().Trim();
+                                    if (!string.IsNullOrEmpty(text))
+                                        rawItems.Add(text);
+                                }
                             }
                         }
                     }
@@ -59,7 +62,6 @@ namespace ExcelTool2016.data
                     return;
                 }
 
-                // 3. Mở form
                 using (var form = new UniqueTextForm(app, rawItems))
                 {
                     form.ShowDialog();
@@ -77,10 +79,13 @@ namespace ExcelTool2016.data
         // ── Palette ──
         private static readonly Color C_Primary = Color.FromArgb(37, 99, 235);
         private static readonly Color C_PrimaryHover = Color.FromArgb(29, 78, 216);
+        private static readonly Color C_DangerBg = Color.FromArgb(254, 226, 226);
+        private static readonly Color C_DangerFg = Color.FromArgb(185, 28, 28);
         private static readonly Color C_SecondaryBg = Color.FromArgb(243, 244, 246);
         private static readonly Color C_SecondaryBgHv = Color.FromArgb(229, 231, 235);
         private static readonly Color C_SecondaryFg = Color.FromArgb(55, 65, 81);
         private static readonly Color C_Text = Color.FromArgb(31, 41, 55);
+        private static readonly Color C_TextMuted = Color.FromArgb(107, 114, 128);
         private static readonly Color C_FormBg = Color.FromArgb(249, 250, 251);
         private static readonly Color C_White = Color.White;
 
@@ -95,7 +100,9 @@ namespace ExcelTool2016.data
         private RadioButton rbRow, rbCol;
         private TextBox txtDestination;
         private Label lblCount;
-        private Button btnExecute;
+        private Label statusLabel;
+        private Timer statusTimer;
+        private Button btnMoveUp, btnMoveDown;
 
         public UniqueTextForm(Excel.Application app, List<string> rawItems)
         {
@@ -104,69 +111,101 @@ namespace ExcelTool2016.data
 
             Text = "Lọc Dữ Liệu Duy Nhất";
             StartPosition = FormStartPosition.CenterScreen;
-            FormBorderStyle = FormBorderStyle.FixedDialog;
+            FormBorderStyle = FormBorderStyle.Sizable;
             MaximizeBox = false;
             MinimizeBox = false;
-            ClientSize = new Size(500, 600);
+            ClientSize = new Size(640, 680); // Tăng chiều rộng lên 640 để không gian thoáng hơn
+            MinimumSize = new Size(600, 620);
             Font = new Font("Segoe UI", 9.75F);
             BackColor = C_FormBg;
             TopMost = true;
+            AutoScaleMode = AutoScaleMode.Font; // Hỗ trợ scale màn hình
 
-            // 1. Tiêu đề
+            int marginLeft = 25; // Lề trái chung
+            int contentWidth = 575; // Chiều rộng vùng nội dung (640 - 25 - 40)
+
+            // ── 1. Header ──
             var lblTitle = new Label
             {
                 Text = "Trích xuất dữ liệu không trùng lặp",
-                Font = new Font("Segoe UI", 14F, FontStyle.Bold),
+                Font = new Font("Segoe UI", 16F, FontStyle.Bold),
                 ForeColor = C_Text,
                 AutoSize = true,
-                Location = new Point(20, 15)
+                Location = new Point(marginLeft, 15)
             };
 
-            // 2. Tùy chọn tách chữ
+            var lblSubTitle = new Label
+            {
+                Text = "Tự động loại bỏ các cụm từ trùng lặp (giống Remove Duplicate).",
+                Font = new Font("Segoe UI", 9F),
+                ForeColor = C_TextMuted,
+                AutoSize = true,
+                Location = new Point(marginLeft + 2, 50)
+            };
+
+            // ── 2. Group Tùy chọn ──
+            var grpOptions = new GroupBox
+            {
+                Text = "Tùy chọn lọc",
+                Location = new Point(marginLeft, 80),
+                Size = new Size(contentWidth, 100),
+                ForeColor = C_Text
+            };
+
             chkSplit = new CheckBox
             {
                 Text = "Tách chữ bằng dấu:",
                 Checked = true,
-                Location = new Point(22, 55),
+                Location = new Point(15, 25),
                 AutoSize = true,
                 ForeColor = C_Text
             };
 
             txtDelimiter = new TextBox
             {
-                Text = ",; ", // Dấu phẩy, chấm phẩy, khoảng trắng
-                Location = new Point(160, 53),
-                Width = 100
+                Text = ",;",
+                Location = new Point(160, 24),
+                Width = 120 // Kéo dài vừa phải
             };
 
             var lblHint = new Label
             {
-                Text = "(Để trống để lấy nguyên ô)",
+                Text = "(Để trống để lấy nguyên cụm)",
                 ForeColor = Color.Gray,
                 Font = new Font("Segoe UI", 8.5F, FontStyle.Italic),
                 AutoSize = true,
-                Location = new Point(270, 56)
+                Location = new Point(290, 26)
             };
 
-            // 3. Tùy chọn Sắp xếp
-            var lblSort = new Label { Text = "Sắp xếp:", Location = new Point(22, 90), AutoSize = true, ForeColor = C_Text };
+            var lblSort = new Label { Text = "Sắp xếp tự động:", Location = new Point(15, 60), AutoSize = true, ForeColor = C_Text };
             cbSort = new ComboBox
             {
                 DropDownStyle = ComboBoxStyle.DropDownList,
-                Location = new Point(100, 88),
+                Location = new Point(160, 58),
                 Width = 200
             };
             cbSort.Items.AddRange(new object[] { "Giữ nguyên thứ tự", "Sắp xếp A - Z", "Sắp xếp Z - A" });
             cbSort.SelectedIndex = 0;
             cbSort.SelectedIndexChanged += (s, e) => RefreshList();
 
-            // 4. Danh sách CheckedListBox
-            var lblList = new Label { Text = "Danh sách dữ liệu (Bỏ tích để loại bỏ):", Location = new Point(22, 125), AutoSize = true, ForeColor = C_Text };
+            grpOptions.Controls.AddRange(new Control[] { chkSplit, txtDelimiter, lblHint, lblSort, cbSort });
 
+            // ── 3. Group Danh sách ──
+            var lblList = new Label
+            {
+                Text = "Danh sách dữ liệu (Bỏ tích để loại bỏ, dùng mũi tên để sắp xếp):",
+                Location = new Point(marginLeft, 195),
+                AutoSize = true,
+                ForeColor = C_Text,
+                Font = new Font("Segoe UI", 9.75F, FontStyle.Bold)
+            };
+
+            // ListBox thu hẹp lại để nhường chỗ cho 2 nút bên phải
             clbItems = new CheckedListBox
             {
-                Location = new Point(22, 145),
-                Size = new Size(455, 300),
+                Location = new Point(marginLeft, 220),
+                Size = new Size(440, 260),
+                Anchor = AnchorStyles.Top | AnchorStyles.Left | AnchorStyles.Bottom,
                 CheckOnClick = true,
                 BorderStyle = BorderStyle.FixedSingle,
                 Font = new Font("Segoe UI", 11F),
@@ -174,77 +213,134 @@ namespace ExcelTool2016.data
             };
             clbItems.ItemCheck += (s, e) => UpdateCount();
 
-            // Nút Chọn tất cả / Bỏ chọn
-            var btnCheckAll = MakeFlatButton("Chọn tất cả", 100, C_SecondaryBg, C_SecondaryFg, C_SecondaryBgHv);
-            btnCheckAll.Location = new Point(22, 455);
+            // NÚT LÊN / XUỐNG (Căn phải cho thẳng hàng)
+            btnMoveUp = MakeFlatButton("Lên ▲", 110, C_SecondaryBg, C_SecondaryFg, C_SecondaryBgHv);
+            btnMoveUp.Location = new Point(490, 220);
+            btnMoveUp.Anchor = AnchorStyles.Top | AnchorStyles.Right;
+            btnMoveUp.Click += (s, e) => MoveItemUp();
+
+            btnMoveDown = MakeFlatButton("Xuống ▼", 110, C_SecondaryBg, C_SecondaryFg, C_SecondaryBgHv);
+            btnMoveDown.Location = new Point(490, 262);
+            btnMoveDown.Anchor = AnchorStyles.Top | AnchorStyles.Right;
+            btnMoveDown.Click += (s, e) => MoveItemDown();
+
+            // Hàng nút check (Căn đều khoảng cách)
+            var btnCheckAll = MakeFlatButton("Chọn tất cả", 110, C_SecondaryBg, C_SecondaryFg, C_SecondaryBgHv);
+            btnCheckAll.Location = new Point(marginLeft, 490);
+            btnCheckAll.Anchor = AnchorStyles.Bottom | AnchorStyles.Left;
             btnCheckAll.Click += (s, e) => SetAllChecked(true);
 
-            var btnUncheckAll = MakeFlatButton("Bỏ chọn tất cả", 110, C_SecondaryBg, C_SecondaryFg, C_SecondaryBgHv);
-            btnUncheckAll.Location = new Point(130, 455);
+            var btnUncheckAll = MakeFlatButton("Bỏ chọn", 110, C_SecondaryBg, C_SecondaryFg, C_SecondaryBgHv);
+            btnUncheckAll.Location = new Point(marginLeft + 120, 490);
+            btnUncheckAll.Anchor = AnchorStyles.Bottom | AnchorStyles.Left;
             btnUncheckAll.Click += (s, e) => SetAllChecked(false);
 
             lblCount = new Label
             {
                 Text = "0 mục được chọn",
-                Location = new Point(260, 463),
+                Location = new Point(marginLeft + 250, 498),
+                Anchor = AnchorStyles.Bottom | AnchorStyles.Left,
                 AutoSize = true,
                 ForeColor = C_Primary,
                 Font = new Font("Segoe UI", 10F, FontStyle.Bold)
             };
 
-            // 5. Xuất dữ liệu
+            // ── 4. Group Xuất ──
             var grpExport = new GroupBox
             {
-                Text = "Tùy chọn xuất",
-                Location = new Point(22, 485),
-                Size = new Size(455, 60),
+                Text = "Xuất dữ liệu",
+                Location = new Point(marginLeft, 530),
+                Size = new Size(contentWidth, 90),
+                Anchor = AnchorStyles.Bottom | AnchorStyles.Left | AnchorStyles.Right,
                 ForeColor = C_Text
             };
 
-            rbRow = new RadioButton { Text = "Xuất theo Hàng (Ngang)", Location = new Point(10, 25), Checked = true, AutoSize = true };
-            rbCol = new RadioButton { Text = "Xuất theo Cột (Dọc)", Location = new Point(200, 25), AutoSize = true };
-            grpExport.Controls.AddRange(new Control[] { rbRow, rbCol });
+            rbRow = new RadioButton { Text = "Theo Hàng (Ngang)", Location = new Point(15, 25), Checked = true, AutoSize = true };
+            rbCol = new RadioButton { Text = "Theo Cột (Dọc)", Location = new Point(180, 25), AutoSize = true };
 
-            // 6. Vị trí xuất & Nút chạy
-            var btnPick = MakeFlatButton("Chọn ô xuất...", 120, C_SecondaryBg, C_SecondaryFg, C_SecondaryBgHv);
-            btnPick.Location = new Point(22, 555);
+            var btnPick = MakeFlatButton("Chọn ô xuất...", 110, C_SecondaryBg, C_SecondaryFg, C_SecondaryBgHv);
+            btnPick.Location = new Point(15, 50);
             btnPick.Click += BtnPick_Click;
 
             txtDestination = new TextBox
             {
-                Location = new Point(150, 558),
-                Width = 130,
+                Location = new Point(135, 53),
+                Width = 150,
                 ReadOnly = true,
                 Text = "(Chưa chọn)",
-                Font = new Font("Segoe UI", 10F, FontStyle.Bold)
+                Font = new Font("Segoe UI", 10F, FontStyle.Bold),
+                TextAlign = HorizontalAlignment.Center
             };
 
-            btnExecute = MakeFlatButton("XUẤT DỮ LIỆU", 170, C_Primary, C_White, C_PrimaryHover);
-            btnExecute.Location = new Point(305, 553);
+            var btnExecute = MakeFlatButton("XUẤT DỮ LIỆU", 270, C_Primary, C_White, C_PrimaryHover);
+            btnExecute.Location = new Point(295, 50); // Kéo dài nút xuất cho cân xứng
             btnExecute.Click += BtnExecute_Click;
 
-            // Thêm controls vào form
+            grpExport.Controls.AddRange(new Control[] { rbRow, rbCol, btnPick, txtDestination, btnExecute });
+
+            // ── 5. Status bar ──
+            statusLabel = new Label
+            {
+                Dock = DockStyle.Bottom,
+                Height = 30,
+                TextAlign = ContentAlignment.MiddleLeft,
+                Padding = new Padding(marginLeft, 0, marginLeft, 0),
+                Font = new Font("Segoe UI", 9F),
+                ForeColor = C_TextMuted,
+                Text = ""
+            };
+            statusTimer = new Timer { Interval = 4000 };
+            statusTimer.Tick += (s, e) => { statusTimer.Stop(); statusLabel.Text = ""; };
+
             Controls.AddRange(new Control[] {
-                lblTitle, chkSplit, txtDelimiter, lblHint,
-                lblSort, cbSort, lblList, clbItems,
+                lblTitle, lblSubTitle,
+                grpOptions, lblList, clbItems, btnMoveUp, btnMoveDown,
                 btnCheckAll, btnUncheckAll, lblCount,
-                grpExport, btnPick, txtDestination, btnExecute
+                grpExport, statusLabel
             });
 
             RefreshList();
         }
 
+        private void MoveItemUp()
+        {
+            if (clbItems.SelectedIndex > 0)
+            {
+                int index = clbItems.SelectedIndex;
+                object item = clbItems.Items[index];
+                bool isChecked = clbItems.GetItemChecked(index);
+
+                clbItems.Items.RemoveAt(index);
+                clbItems.Items.Insert(index - 1, item);
+                clbItems.SetItemChecked(index - 1, isChecked);
+                clbItems.SelectedIndex = index - 1;
+            }
+        }
+
+        private void MoveItemDown()
+        {
+            if (clbItems.SelectedIndex >= 0 && clbItems.SelectedIndex < clbItems.Items.Count - 1)
+            {
+                int index = clbItems.SelectedIndex;
+                object item = clbItems.Items[index];
+                bool isChecked = clbItems.GetItemChecked(index);
+
+                clbItems.Items.RemoveAt(index);
+                clbItems.Items.Insert(index + 1, item);
+                clbItems.SetItemChecked(index + 1, isChecked);
+                clbItems.SelectedIndex = index + 1;
+            }
+        }
+
         private void RefreshList()
         {
-            // Lưu lại trạng thái các item đang bị bỏ tích
             var uncheckedItems = new HashSet<string>();
-            foreach (var item in clbItems.Items)
+            for (int i = 0; i < clbItems.Items.Count; i++)
             {
-                if (clbItems.GetItemCheckState(clbItems.Items.IndexOf(item)) == CheckState.Unchecked)
-                    uncheckedItems.Add(item.ToString());
+                if (clbItems.GetItemCheckState(i) == CheckState.Unchecked)
+                    uncheckedItems.Add(clbItems.Items[i].ToString());
             }
 
-            // Xử lý dữ liệu thô
             List<string> processed = new List<string>();
             if (chkSplit.Checked)
             {
@@ -262,10 +358,8 @@ namespace ExcelTool2016.data
                 processed.AddRange(rawItems.Select(x => x.Trim()));
             }
 
-            // Loại bỏ trùng lặp
             processed = processed.Where(x => !string.IsNullOrWhiteSpace(x)).Distinct().ToList();
 
-            // Sắp xếp
             if (cbSort.SelectedIndex == 1) processed.Sort();
             else if (cbSort.SelectedIndex == 2)
             {
@@ -273,7 +367,6 @@ namespace ExcelTool2016.data
                 processed.Reverse();
             }
 
-            // Đưa lên UI
             clbItems.BeginUpdate();
             clbItems.Items.Clear();
             foreach (var item in processed)
@@ -288,10 +381,12 @@ namespace ExcelTool2016.data
 
         private void SetAllChecked(bool check)
         {
+            clbItems.BeginUpdate();
             for (int i = 0; i < clbItems.Items.Count; i++)
             {
                 clbItems.SetItemChecked(i, check);
             }
+            clbItems.EndUpdate();
             UpdateCount();
         }
 
@@ -305,9 +400,9 @@ namespace ExcelTool2016.data
         {
             try
             {
-                // Ẩn form tạm thời để chọn ô
-                this.Visible = false;
-                System.Threading.Thread.Sleep(100);
+                this.TopMost = false;
+                this.Hide();
+                System.Threading.Thread.Sleep(150);
 
                 Excel.Range cell = app.InputBox(
                     "Chọn ô bắt đầu xuất dữ liệu",
@@ -319,14 +414,13 @@ namespace ExcelTool2016.data
                     txtDestination.Text = cell.Address.Replace("$", "");
                 }
             }
-            catch
-            {
-                // Người dùng bấm Cancel
-            }
+            catch { }
             finally
             {
-                this.Visible = true;
+                this.TopMost = true;
+                this.Show();
                 this.Activate();
+                this.BringToFront();
             }
         }
 
@@ -334,45 +428,85 @@ namespace ExcelTool2016.data
         {
             if (clbItems.CheckedItems.Count == 0)
             {
-                MessageBox.Show("Vui lòng chọn ít nhất 1 mục để xuất.", "Thông báo", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                SetStatus("Vui lòng chọn ít nhất 1 mục để xuất.", true);
                 return;
             }
 
             if (string.IsNullOrEmpty(txtDestination.Text) || txtDestination.Text == "(Chưa chọn)")
             {
-                MessageBox.Show("Vui lòng chọn vị trí ô để xuất dữ liệu.", "Thông báo", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                SetStatus("Vui lòng chọn vị trí ô để xuất dữ liệu.", true);
                 return;
             }
 
+            bool oldScreenUpdating = app.ScreenUpdating;
             try
             {
                 Excel.Range startCell = app.Range[txtDestination.Text];
                 bool isRow = rbRow.Checked;
+                int count = clbItems.CheckedItems.Count;
+                var output = new StringBuilder();
+                object[,] arr = isRow ? new object[1, count] : new object[count, 1];
                 int idx = 0;
 
-                // Tắt cập nhật màn hình để ghi nhanh hơn
                 app.ScreenUpdating = false;
 
                 foreach (var item in clbItems.CheckedItems)
                 {
-                    if (isRow)
-                        startCell.Offset[0, idx].Value2 = item.ToString();
-                    else
-                        startCell.Offset[idx, 0].Value2 = item.ToString();
+                    string val = item.ToString().Replace("\t", " ").Replace("\r", " ").Replace("\n", " ");
+
+                    if (output.Length > 0)
+                        output.Append(isRow ? "\t" : "\r\n");
+                    output.Append(val);
+
+                    if (isRow) arr[0, idx] = val;
+                    else arr[idx, 0] = val;
 
                     idx++;
                 }
 
-                app.ScreenUpdating = true;
+                Excel.Range destination = isRow ? startCell.Resize[1, count] : startCell.Resize[count, 1];
 
-                MessageBox.Show($"Đã xuất thành công {idx} mục.", "Hoàn tất", MessageBoxButtons.OK, MessageBoxIcon.Information);
+                IDataObject oldClipboard = null;
+                try { oldClipboard = Clipboard.GetDataObject(); } catch { }
+
+                try
+                {
+                    Clipboard.SetText(output.ToString());
+                    System.Windows.Forms.Application.DoEvents();
+                    destination.Select();
+                    destination.PasteSpecial(Excel.XlPasteType.xlPasteValues);
+                }
+                catch
+                {
+                    destination.Value2 = arr;
+                }
+                finally
+                {
+                    if (oldClipboard != null)
+                    {
+                        try { Clipboard.SetDataObject(oldClipboard); } catch { }
+                    }
+                }
+
+                SetStatus($"Đã xuất thành công {count} mục.", false);
                 this.Close();
             }
             catch (Exception ex)
             {
-                app.ScreenUpdating = true;
-                MessageBox.Show("Lỗi khi xuất dữ liệu: " + ex.Message, "Lỗi", MessageBoxButtons.OK, MessageBoxIcon.Error);
+                SetStatus("Lỗi khi xuất: " + ex.Message, true);
             }
+            finally
+            {
+                app.ScreenUpdating = oldScreenUpdating;
+            }
+        }
+
+        private void SetStatus(string text, bool isError)
+        {
+            statusLabel.Text = text;
+            statusLabel.ForeColor = isError ? C_DangerFg : C_Primary;
+            statusTimer.Stop();
+            statusTimer.Start();
         }
 
         private static Button MakeFlatButton(string text, int width, Color bg, Color fg, Color hover)
@@ -381,7 +515,7 @@ namespace ExcelTool2016.data
             {
                 Text = text,
                 Width = width,
-                Height = 32,
+                Height = 34,
                 FlatStyle = FlatStyle.Flat,
                 BackColor = bg,
                 ForeColor = fg,
