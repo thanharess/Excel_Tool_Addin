@@ -1,5 +1,6 @@
 ﻿using ExcelTool2016;
 using ExcelTool2016.auto;
+using ExcelTool2016.Change;
 using ExcelTool2016.Commands;
 using ExcelTool2016.data;
 using ExcelTool2016.range;
@@ -24,6 +25,7 @@ namespace ExcelTool2016
         private AutoSampleCommand autoSampleCommand;
         private SampleButtonCommand sampleButtonCommand;
         private UniqueTextCommand uniqueTextCommand;
+        private NumberToTextCommand numberToTextCommand; // Khai báo
 
         private void ExcelTool2016_Tool_ribbon_Load(object sender, RibbonUIEventArgs e)
         {
@@ -49,7 +51,10 @@ namespace ExcelTool2016
         {
             prefixSuffixCommand.Execute();
         }
-
+        private void btnNumberToText_Click(object sender, RibbonControlEventArgs e)
+        {
+            numberToTextCommand.Execute();
+        }
         private void btnFindReplace_Click(object sender, RibbonControlEventArgs e)
         {
             findReplaceCommand.Execute();
@@ -57,7 +62,6 @@ namespace ExcelTool2016
 
         private void btnUniqueText_Click(object sender, RibbonControlEventArgs e)
         {
-            // SỬA LỖI TẠI ĐÂY: Gọi hàm thực thi thay vì gọi lại chính nó
             uniqueTextCommand.Execute();
         }
 
@@ -81,6 +85,8 @@ namespace ExcelTool2016
             sampleButtonCommand.Execute();
         }
 
+
+
         private void InitializeCommands()
         {
             if (toggleCaseCommand != null)
@@ -99,11 +105,7 @@ namespace ExcelTool2016
             prefixSuffixCommand = new PrefixSuffixCommand(excelApplication);
             findReplaceCommand = new FindReplaceCommand(excelApplication);
             uniqueTextCommand = new UniqueTextCommand(excelApplication);
-        }
-
-        private void button1_Click(object sender, RibbonControlEventArgs e)
-        {
-
+            numberToTextCommand = new NumberToTextCommand(excelApplication);
         }
     }
 }
