@@ -70,11 +70,11 @@ namespace ExcelTool2016
             this.tab1.ControlId.ControlIdType = Microsoft.Office.Tools.Ribbon.RibbonControlIdType.Office;
             this.tab1.Groups.Add(this.groupText);
             this.tab1.Groups.Add(this.E_Data);
+            this.tab1.Groups.Add(this.group1);
             this.tab1.Groups.Add(this.groupRange);
             this.tab1.Groups.Add(this.groupSkill);
             this.tab1.Groups.Add(this.groupAuto);
             this.tab1.Groups.Add(this.groupSample);
-            this.tab1.Groups.Add(this.group1);
             this.tab1.Label = "Excel Tool 2016";
             this.tab1.Name = "tab1";
             // 
@@ -192,8 +192,10 @@ namespace ExcelTool2016
             // 
             // button1
             // 
-            this.button1.Label = "Button mẫu";
+            this.button1.Label = "Loc Data";
             this.button1.Name = "button1";
+            this.button1.ShowImage = true;
+            this.button1.Click += new Microsoft.Office.Tools.Ribbon.RibbonControlEventHandler(this.button1_Click);
             // 
             // ExcelTool2016_Tool_ribbon
             // 

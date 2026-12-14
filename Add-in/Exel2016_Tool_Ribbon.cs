@@ -100,5 +100,10 @@ namespace ExcelTool2016
             findReplaceCommand = new FindReplaceCommand(excelApplication);
             uniqueTextCommand = new UniqueTextCommand(excelApplication);
         }
+
+        private void button1_Click(object sender, RibbonControlEventArgs e)
+        {
+
+        }
     }
 }
