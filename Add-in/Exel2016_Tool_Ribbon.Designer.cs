@@ -53,6 +53,8 @@ namespace ExcelTool2016
             this.btnAutoSample = this.Factory.CreateRibbonButton();
             this.groupSample = this.Factory.CreateRibbonGroup();
             this.btnSampleTemplate = this.Factory.CreateRibbonButton();
+            this.group1 = this.Factory.CreateRibbonGroup();
+            this.button1 = this.Factory.CreateRibbonButton();
             this.tab1.SuspendLayout();
             this.groupText.SuspendLayout();
             this.E_Data.SuspendLayout();
@@ -60,6 +62,7 @@ namespace ExcelTool2016
             this.groupSkill.SuspendLayout();
             this.groupAuto.SuspendLayout();
             this.groupSample.SuspendLayout();
+            this.group1.SuspendLayout();
             this.SuspendLayout();
             // 
             // tab1
@@ -71,6 +74,7 @@ namespace ExcelTool2016
             this.tab1.Groups.Add(this.groupSkill);
             this.tab1.Groups.Add(this.groupAuto);
             this.tab1.Groups.Add(this.groupSample);
+            this.tab1.Groups.Add(this.group1);
             this.tab1.Label = "Excel Tool 2016";
             this.tab1.Name = "tab1";
             // 
@@ -180,6 +184,17 @@ namespace ExcelTool2016
             this.btnSampleTemplate.Name = "btnSampleTemplate";
             this.btnSampleTemplate.Click += new Microsoft.Office.Tools.Ribbon.RibbonControlEventHandler(this.btnSampleTemplate_Click);
             // 
+            // group1
+            // 
+            this.group1.Items.Add(this.button1);
+            this.group1.Label = "Change";
+            this.group1.Name = "group1";
+            // 
+            // button1
+            // 
+            this.button1.Label = "Button mẫu";
+            this.button1.Name = "button1";
+            // 
             // ExcelTool2016_Tool_ribbon
             // 
             this.Name = "ExcelTool2016_Tool_ribbon";
@@ -200,6 +215,8 @@ namespace ExcelTool2016
             this.groupAuto.PerformLayout();
             this.groupSample.ResumeLayout(false);
             this.groupSample.PerformLayout();
+            this.group1.ResumeLayout(false);
+            this.group1.PerformLayout();
             this.ResumeLayout(false);
 
         }
@@ -223,6 +240,8 @@ namespace ExcelTool2016
         internal Microsoft.Office.Tools.Ribbon.RibbonButton btnPrefixSuffix;
         internal Microsoft.Office.Tools.Ribbon.RibbonGroup E_Data;
         internal Microsoft.Office.Tools.Ribbon.RibbonButton btnUniqueText;
+        internal Microsoft.Office.Tools.Ribbon.RibbonGroup group1;
+        internal Microsoft.Office.Tools.Ribbon.RibbonButton button1;
     }
 
 }
