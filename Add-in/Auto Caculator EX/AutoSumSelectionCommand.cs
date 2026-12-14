@@ -1,6 +1,8 @@
 ﻿using System;
+using System.Collections.Generic;
 using System.Drawing;
 using System.IO;
+using System.Runtime.InteropServices;
 using System.Windows.Forms;
 using Excel = Microsoft.Office.Interop.Excel;
 using ExcelTool2016.Commands;
@@ -61,8 +63,8 @@ namespace ExcelTool2016.ACaculater
 
         private readonly Excel.Application app;
 
-        private RadioButton rdoVertical;   // Đổi từ CheckBox sang RadioButton
-        private RadioButton rdoHorizontal; // Đổi từ CheckBox sang RadioButton
+        private RadioButton rdoVertical;
+        private RadioButton rdoHorizontal;
         private CheckBox chkStopAtFormula;
         private CheckBox chkOverwriteFormula;
         private Label statusLabel;
@@ -81,7 +83,7 @@ namespace ExcelTool2016.ACaculater
             FormBorderStyle = FormBorderStyle.FixedDialog;
             MaximizeBox = false;
             MinimizeBox = false;
-            ClientSize = new Size(420, 340); // Tăng chiều rộng và cao để không bị cắt chữ
+            ClientSize = new Size(420, 340);
             Font = new Font("Segoe UI", 9.75F);
             BackColor = C_FormBg;
             TopMost = true;
@@ -203,23 +205,13 @@ namespace ExcelTool2016.ACaculater
             {
                 foreach (Excel.Range area in selection.Areas)
                 {
-                    foreach (Excel.Range cell in area.Cells)
+                    if (doVertical)
                     {
-                        bool isBlank = cell.Value2 == null || string.IsNullOrWhiteSpace(cell.Value2.ToString());
-                        bool canProcess = isBlank || (overwrite && cell.HasFormula);
-
-                        if (canProcess)
-                        {
-                            bool success = false;
-
-                            // Chỉ chạy hướng được chọn (Dọc hoặc Ngang)
-                            if (doVertical)
-                                success = TryAutoSumVertical(cell, stopAtSum);
-                            else if (doHorizontal)
-                                success = TryAutoSumHorizontal(cell, stopAtSum);
-
-                            if (success) sumCount++;
-                        }
+                        sumCount += ProcessAreaVertical(area, stopAtSum, overwrite);
+                    }
+                    else if (doHorizontal)
+                    {
+                        sumCount += ProcessAreaHorizontal(area, stopAtSum, overwrite);
                     }
                 }
 
@@ -242,18 +234,140 @@ namespace ExcelTool2016.ACaculater
             }
         }
 
-        private bool TryAutoSumVertical(Excel.Range cell, bool stopAtSum)
+        private int ProcessAreaVertical(Excel.Range area, bool stopAtSum, bool overwrite)
         {
-            if (cell.Row <= 1) return false;
+            Excel.Worksheet ws = area.Worksheet;
+            int firstRow = area.Row;
+            int lastRow = area.Row + area.Rows.Count - 1;
+            int firstCol = area.Column;
+            int lastCol = area.Column + area.Columns.Count - 1;
+            int count = 0;
 
-            Excel.Range above = cell.Offset[-1, 0] as Excel.Range;
-            if (!IsNumeric(above.Value2)) return false;
-
-            if (stopAtSum && IsSumFormula(above))
+            for (int col = firstCol; col <= lastCol; col++)
             {
-                cell.Formula = "=SUM(" + above.Address + ")";
-                return true;
+                // Nếu chỉ chọn 1 ô: dò lên trên từ chính ô đó (vẫn cho phép ghi đè nếu ô đó có công thức và bật overwrite)
+                if (area.Cells.Count == 1)
+                {
+                    Excel.Range singleCell = ws.Cells[firstRow, col] as Excel.Range;
+                    if (CanWriteTarget(singleCell, overwrite) && TryAutoSumVerticalUpward(singleCell, stopAtSum))
+                    {
+                        count++;
+                    }
+                    continue;
+                }
+
+                // Nếu chọn nhiều ô theo cột:
+                // Gom các ô số liên tiếp; nếu gặp ô trống hoặc ô có công thức (và được phép ghi đè) thì điền SUM
+                List<Excel.Range> runNumbers = new List<Excel.Range>();
+
+                for (int row = firstRow; row <= lastRow; row++)
+                {
+                    Excel.Range cell = ws.Cells[row, col] as Excel.Range;
+                    bool isNumeric = IsNumericCell(cell);
+                    bool canOverwriteHere = overwrite && HasFormula(cell);
+
+                    // Ô đích tiềm năng: ô trống, hoặc ô có công thức khi bật ghi đè công thức
+                    if ((IsBlankCell(cell) || canOverwriteHere) && runNumbers.Count > 0)
+                    {
+                        Excel.Range startCell = runNumbers[0];
+                        Excel.Range endCell = runNumbers[runNumbers.Count - 1];
+                        cell.Formula = startCell.Row == endCell.Row
+                            ? $"=SUM({startCell.Address})"
+                            : $"=SUM({startCell.Address}:{endCell.Address})";
+                        count++;
+                        runNumbers.Clear();
+                        continue;
+                    }
+
+                    // Nếu gặp ô SUM khi bật dừng tại ô SUM: dừng gom nhóm hiện tại để không cộng tràn qua ô SUM
+                    if (stopAtSum && IsSumFormula(cell))
+                    {
+                        runNumbers.Clear();
+                        continue;
+                    }
+
+                    if (isNumeric)
+                    {
+                        runNumbers.Add(cell);
+                    }
+                    else
+                    {
+                        runNumbers.Clear();
+                    }
+                }
             }
+
+            return count;
+        }
+
+        private int ProcessAreaHorizontal(Excel.Range area, bool stopAtSum, bool overwrite)
+        {
+            Excel.Worksheet ws = area.Worksheet;
+            int firstRow = area.Row;
+            int lastRow = area.Row + area.Rows.Count - 1;
+            int firstCol = area.Column;
+            int lastCol = area.Column + area.Columns.Count - 1;
+            int count = 0;
+
+            for (int row = firstRow; row <= lastRow; row++)
+            {
+                if (area.Cells.Count == 1)
+                {
+                    Excel.Range singleCell = ws.Cells[row, firstCol] as Excel.Range;
+                    if (CanWriteTarget(singleCell, overwrite) && TryAutoSumHorizontalLeftward(singleCell, stopAtSum))
+                    {
+                        count++;
+                    }
+                    continue;
+                }
+
+                List<Excel.Range> runNumbers = new List<Excel.Range>();
+
+                for (int col = firstCol; col <= lastCol; col++)
+                {
+                    Excel.Range cell = ws.Cells[row, col] as Excel.Range;
+                    bool isNumeric = IsNumericCell(cell);
+                    bool canOverwriteHere = overwrite && HasFormula(cell);
+
+                    if ((IsBlankCell(cell) || canOverwriteHere) && runNumbers.Count > 0)
+                    {
+                        Excel.Range startCell = runNumbers[0];
+                        Excel.Range endCell = runNumbers[runNumbers.Count - 1];
+                        cell.Formula = startCell.Column == endCell.Column
+                            ? $"=SUM({startCell.Address})"
+                            : $"=SUM({startCell.Address}:{endCell.Address})";
+                        count++;
+                        runNumbers.Clear();
+                        continue;
+                    }
+
+                    if (stopAtSum && IsSumFormula(cell))
+                    {
+                        runNumbers.Clear();
+                        continue;
+                    }
+
+                    if (isNumeric)
+                    {
+                        runNumbers.Add(cell);
+                    }
+                    else
+                    {
+                        runNumbers.Clear();
+                    }
+                }
+            }
+
+            return count;
+        }
+
+        private bool TryAutoSumVerticalUpward(Excel.Range targetCell, bool stopAtSum)
+        {
+            if (targetCell.Row <= 1) return false;
+
+            Excel.Range above = targetCell.Offset[-1, 0] as Excel.Range;
+            if (stopAtSum && IsSumFormula(above)) return false;
+            if (!IsNumericCell(above)) return false;
 
             Excel.Range start = above;
             Excel.Range current = above;
@@ -261,29 +375,27 @@ namespace ExcelTool2016.ACaculater
             while (current.Row > 1)
             {
                 Excel.Range prev = current.Offset[-1, 0] as Excel.Range;
-                if (!IsNumeric(prev.Value2)) break;
                 if (stopAtSum && IsSumFormula(prev)) break;
+                if (!IsNumericCell(prev)) break;
 
                 start = prev;
                 current = prev;
             }
 
-            cell.Formula = "=SUM(" + start.Address + ":" + above.Address + ")";
+            targetCell.Formula = start.Row == above.Row
+                ? $"=SUM({above.Address})"
+                : $"=SUM({start.Address}:{above.Address})";
+
             return true;
         }
 
-        private bool TryAutoSumHorizontal(Excel.Range cell, bool stopAtSum)
+        private bool TryAutoSumHorizontalLeftward(Excel.Range targetCell, bool stopAtSum)
         {
-            if (cell.Column <= 1) return false;
+            if (targetCell.Column <= 1) return false;
 
-            Excel.Range left = cell.Offset[0, -1] as Excel.Range;
-            if (!IsNumeric(left.Value2)) return false;
-
-            if (stopAtSum && IsSumFormula(left))
-            {
-                cell.Formula = "=SUM(" + left.Address + ")";
-                return true;
-            }
+            Excel.Range left = targetCell.Offset[0, -1] as Excel.Range;
+            if (stopAtSum && IsSumFormula(left)) return false;
+            if (!IsNumericCell(left)) return false;
 
             Excel.Range start = left;
             Excel.Range current = left;
@@ -291,36 +403,82 @@ namespace ExcelTool2016.ACaculater
             while (current.Column > 1)
             {
                 Excel.Range prev = current.Offset[0, -1] as Excel.Range;
-                if (!IsNumeric(prev.Value2)) break;
                 if (stopAtSum && IsSumFormula(prev)) break;
+                if (!IsNumericCell(prev)) break;
 
                 start = prev;
                 current = prev;
             }
 
-            cell.Formula = "=SUM(" + start.Address + ":" + left.Address + ")";
+            targetCell.Formula = start.Column == left.Column
+                ? $"=SUM({left.Address})"
+                : $"=SUM({start.Address}:{left.Address})";
+
             return true;
         }
 
-        private bool IsNumeric(object val)
+        private bool CanWriteTarget(Excel.Range cell, bool overwrite)
         {
+            if (cell == null) return false;
+            return IsBlankCell(cell) || (overwrite && HasFormula(cell));
+        }
+
+        private bool IsBlankCell(Excel.Range cell)
+        {
+            if (cell == null) return false;
+            object val = cell.Value2;
+            return val == null || string.IsNullOrWhiteSpace(val.ToString());
+        }
+
+        private bool HasFormula(Excel.Range cell)
+        {
+            if (cell == null) return false;
+            try
+            {
+                object f = cell.HasFormula;
+                return f != null && f != DBNull.Value && Convert.ToBoolean(f);
+            }
+            catch
+            {
+                return false;
+            }
+        }
+
+        private bool IsNumericCell(Excel.Range cell)
+        {
+            if (cell == null) return false;
+            object val = cell.Value2;
             if (val == null) return false;
-            if (val is double || val is int || val is decimal || val is long || val is float || val is short) return true;
-            if (val is string str && double.TryParse(str, out _)) return true;
+
+            if (val is int errCode && errCode < 0) return false;
+
+            if (val is double d) return !double.IsNaN(d) && !double.IsInfinity(d);
+            if (val is decimal || val is long || val is float || val is short || val is int) return true;
+            if (val is string str && double.TryParse(str.Trim(), out double parsed))
+            {
+                return !double.IsNaN(parsed) && !double.IsInfinity(parsed);
+            }
+
             return false;
         }
 
         private bool IsSumFormula(Excel.Range r)
         {
+            if (r == null) return false;
             try
             {
-                if (r.HasFormula)
+                if (HasFormula(r))
                 {
-                    string f = r.Formula.ToString().ToUpper();
-                    return f.Contains("SUM");
+                    string f = (r.Formula?.ToString() ?? string.Empty).ToUpperInvariant();
+                    if (f.Contains("SUM(") || f.Contains("TỔNG(") || f.Contains("TONG("))
+                        return true;
                 }
             }
+            catch (COMException)
+            {
+            }
             catch { }
+
             return false;
         }
 
@@ -333,7 +491,6 @@ namespace ExcelTool2016.ACaculater
                     string[] parts = File.ReadAllText(SettingsPath).Split(';');
                     if (parts.Length >= 3)
                     {
-                        // Tương thích ngược: nếu phần tử đầu tiên là true -> chọn dọc, false -> chọn ngang
                         bool isVertical = bool.Parse(parts[0]);
                         rdoVertical.Checked = isVertical;
                         rdoHorizontal.Checked = !isVertical;
@@ -358,7 +515,6 @@ namespace ExcelTool2016.ACaculater
             {
                 string dir = Path.GetDirectoryName(SettingsPath);
                 if (!Directory.Exists(dir)) Directory.CreateDirectory(dir);
-                // Lưu trạng thái RadioButton
                 File.WriteAllText(SettingsPath, $"{rdoVertical.Checked};{rdoHorizontal.Checked};{chkStopAtFormula.Checked};{chkOverwriteFormula.Checked}");
             }
             catch { }
