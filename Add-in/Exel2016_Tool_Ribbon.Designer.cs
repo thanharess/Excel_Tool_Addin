@@ -34,22 +34,22 @@
             this.btnUniqueText = this.Factory.CreateRibbonButton();
             this.E_Change = this.Factory.CreateRibbonGroup();
             this.btnNumberToText = this.Factory.CreateRibbonButton();
+            this.ACaculater = this.Factory.CreateRibbonGroup();
+            this.btnSumAuto = this.Factory.CreateRibbonButton();
             this.groupRange = this.Factory.CreateRibbonGroup();
             this.btnRangeSample = this.Factory.CreateRibbonButton();
             this.groupSkill = this.Factory.CreateRibbonGroup();
             this.btnSkillSample = this.Factory.CreateRibbonButton();
             this.groupAuto = this.Factory.CreateRibbonGroup();
             this.btnAutoSample = this.Factory.CreateRibbonButton();
-            this.groupSample = this.Factory.CreateRibbonGroup();
-            this.btnSampleTemplate = this.Factory.CreateRibbonButton();
             this.tab1.SuspendLayout();
             this.groupText.SuspendLayout();
             this.E_Data.SuspendLayout();
             this.E_Change.SuspendLayout();
+            this.ACaculater.SuspendLayout();
             this.groupRange.SuspendLayout();
             this.groupSkill.SuspendLayout();
             this.groupAuto.SuspendLayout();
-            this.groupSample.SuspendLayout();
             this.SuspendLayout();
             // 
             // tab1
@@ -58,10 +58,10 @@
             this.tab1.Groups.Add(this.groupText);
             this.tab1.Groups.Add(this.E_Data);
             this.tab1.Groups.Add(this.E_Change);
+            this.tab1.Groups.Add(this.ACaculater);
             this.tab1.Groups.Add(this.groupRange);
             this.tab1.Groups.Add(this.groupSkill);
             this.tab1.Groups.Add(this.groupAuto);
-            this.tab1.Groups.Add(this.groupSample);
             this.tab1.Label = "Excel Tool 2016";
             this.tab1.Name = "tab1";
             // 
@@ -136,6 +136,19 @@
             this.btnNumberToText.ShowImage = true;
             this.btnNumberToText.Click += new Microsoft.Office.Tools.Ribbon.RibbonControlEventHandler(this.btnNumberToText_Click);
             // 
+            // ACaculater
+            // 
+            this.ACaculater.Items.Add(this.btnSumAuto);
+            this.ACaculater.Label = "Hàm Code mẫu";
+            this.ACaculater.Name = "ACaculater";
+            // 
+            // btnSumAuto
+            // 
+            this.btnSumAuto.Label = "SUM";
+            this.btnSumAuto.Name = "btnSumAuto";
+            this.btnSumAuto.ShowImage = true;
+            this.btnSumAuto.Click += new Microsoft.Office.Tools.Ribbon.RibbonControlEventHandler(this.btnSumAuto_Click);
+            // 
             // groupRange
             // 
             this.groupRange.Items.Add(this.btnRangeSample);
@@ -172,18 +185,6 @@
             this.btnAutoSample.Name = "btnAutoSample";
             this.btnAutoSample.Click += new Microsoft.Office.Tools.Ribbon.RibbonControlEventHandler(this.btnAutoSample_Click);
             // 
-            // groupSample
-            // 
-            this.groupSample.Items.Add(this.btnSampleTemplate);
-            this.groupSample.Label = "Mẫu";
-            this.groupSample.Name = "groupSample";
-            // 
-            // btnSampleTemplate
-            // 
-            this.btnSampleTemplate.Label = "Button mẫu";
-            this.btnSampleTemplate.Name = "btnSampleTemplate";
-            this.btnSampleTemplate.Click += new Microsoft.Office.Tools.Ribbon.RibbonControlEventHandler(this.btnSampleTemplate_Click);
-            // 
             // ExcelTool2016_Tool_ribbon
             // 
             this.Name = "ExcelTool2016_Tool_ribbon";
@@ -198,14 +199,14 @@
             this.E_Data.PerformLayout();
             this.E_Change.ResumeLayout(false);
             this.E_Change.PerformLayout();
+            this.ACaculater.ResumeLayout(false);
+            this.ACaculater.PerformLayout();
             this.groupRange.ResumeLayout(false);
             this.groupRange.PerformLayout();
             this.groupSkill.ResumeLayout(false);
             this.groupSkill.PerformLayout();
             this.groupAuto.ResumeLayout(false);
             this.groupAuto.PerformLayout();
-            this.groupSample.ResumeLayout(false);
-            this.groupSample.PerformLayout();
             this.ResumeLayout(false);
 
         }
@@ -217,20 +218,20 @@
         internal Microsoft.Office.Tools.Ribbon.RibbonGroup groupRange;
         internal Microsoft.Office.Tools.Ribbon.RibbonGroup groupSkill;
         internal Microsoft.Office.Tools.Ribbon.RibbonGroup groupAuto;
-        internal Microsoft.Office.Tools.Ribbon.RibbonGroup groupSample;
+        internal Microsoft.Office.Tools.Ribbon.RibbonGroup ACaculater;
         internal Microsoft.Office.Tools.Ribbon.RibbonButton btnToggleCase;
         internal Microsoft.Office.Tools.Ribbon.RibbonButton btnNumbering;
         internal Microsoft.Office.Tools.Ribbon.RibbonButton btnTextList;
         internal Microsoft.Office.Tools.Ribbon.RibbonButton btnRangeSample;
         internal Microsoft.Office.Tools.Ribbon.RibbonButton btnSkillSample;
         internal Microsoft.Office.Tools.Ribbon.RibbonButton btnAutoSample;
-        internal Microsoft.Office.Tools.Ribbon.RibbonButton btnSampleTemplate;
         internal Microsoft.Office.Tools.Ribbon.RibbonButton btnFindReplace;
         internal Microsoft.Office.Tools.Ribbon.RibbonButton btnPrefixSuffix;
         internal Microsoft.Office.Tools.Ribbon.RibbonGroup E_Data;
         internal Microsoft.Office.Tools.Ribbon.RibbonButton btnUniqueText;
         internal Microsoft.Office.Tools.Ribbon.RibbonGroup E_Change;
         internal Microsoft.Office.Tools.Ribbon.RibbonButton btnNumberToText;
+        internal Microsoft.Office.Tools.Ribbon.RibbonButton btnSumAuto;
     }
 }
 

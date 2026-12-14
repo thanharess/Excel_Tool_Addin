@@ -1,4 +1,5 @@
 ﻿using ExcelTool2016;
+using ExcelTool2016.ACaculater;
 using ExcelTool2016.auto;
 using ExcelTool2016.Change;
 using ExcelTool2016.Commands;
@@ -26,7 +27,7 @@ namespace ExcelTool2016
         private SampleButtonCommand sampleButtonCommand;
         private UniqueTextCommand uniqueTextCommand;
         private NumberToTextCommand numberToTextCommand; // Khai báo
-
+        private AutoSumSelectionCommand autoSumSelectionCommand;
         private void ExcelTool2016_Tool_ribbon_Load(object sender, RibbonUIEventArgs e)
         {
             InitializeCommands();
@@ -84,6 +85,24 @@ namespace ExcelTool2016
         {
             sampleButtonCommand.Execute();
         }
+                private void btnSumAuto_Click(object sender, RibbonControlEventArgs e)
+        {
+            autoSumSelectionCommand.Execute();
+        }
+
+
+
+
+
+
+
+
+
+
+
+
+
+
 
 
 
@@ -106,6 +125,9 @@ namespace ExcelTool2016
             findReplaceCommand = new FindReplaceCommand(excelApplication);
             uniqueTextCommand = new UniqueTextCommand(excelApplication);
             numberToTextCommand = new NumberToTextCommand(excelApplication);
+            autoSumSelectionCommand = new AutoSumSelectionCommand(excelApplication);
         }
+
+       
     }
 }

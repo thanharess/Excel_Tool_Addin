@@ -186,6 +186,7 @@
     can be found.
   -->
   <ItemGroup>
+    <Compile Include="Add-in\Auto Caculator EX\AutoSumSelectionCommand.cs" />
     <Compile Include="Add-in\Auto\Auto_ribbon.cs" />
     <Compile Include="Add-in\Auto\AutoSampleCommand.cs" />
     <Compile Include="Add-in\Change\NumberToWords\NumberToTextCommand.cs" />
@@ -254,6 +255,7 @@
   <ItemGroup>
     <Content Include="ThisAddIn.Designer.xml" />
   </ItemGroup>
+  <ItemGroup />
   <PropertyGroup>
     <VisualStudioVersion Condition="'$(VisualStudioVersion)' == ''">10.0</VisualStudioVersion>
     <VSToolsPath Condition="'$(VSToolsPath)' == ''">$(MSBuildExtensionsPath32)\Microsoft\VisualStudio\v$(VisualStudioVersion)</VSToolsPath>
