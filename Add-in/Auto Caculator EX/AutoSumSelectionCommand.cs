@@ -1,4 +1,6 @@
 ﻿using System;
+using System.Drawing;
+using System.IO;
 using System.Windows.Forms;
 using Excel = Microsoft.Office.Interop.Excel;
 using ExcelTool2016.Commands;
@@ -7,6 +9,7 @@ namespace ExcelTool2016.ACaculater
 {
     public sealed class AutoSumSelectionCommand : ExcelCommandBase
     {
+        private static AutoSumForm openForm;
         private readonly Excel.Application app;
 
         public AutoSumSelectionCommand(Excel.Application app)
@@ -18,131 +21,374 @@ namespace ExcelTool2016.ACaculater
         {
             try
             {
+                if (openForm != null && !openForm.IsDisposed && openForm.Visible)
+                {
+                    openForm.Activate();
+                    openForm.BringToFront();
+                    return;
+                }
+
                 Excel.Range selection = app.Selection as Excel.Range;
                 if (selection == null)
                 {
-                    MessageBox.Show("Vui lòng bôi đen vùng dữ liệu cần tính tổng!", "Thông báo", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                    MessageBox.Show("Vui lòng chọn vùng dữ liệu cần tính tổng!", "Thông báo", MessageBoxButtons.OK, MessageBoxIcon.Warning);
                     return;
                 }
 
-                // Chỉ xử lý các ô TRỐNG (không có dữ liệu) trong vùng chọn để tránh ghi đè
-                Excel.Range blanks = null;
-                try
-                {
-                    blanks = selection.SpecialCells(Excel.XlCellType.xlCellTypeBlanks);
-                }
-                catch
-                {
-                    // Nếu không có ô trống nào trong vùng chọn
+                openForm = new AutoSumForm(app);
+                openForm.FormClosed += (s, e) => { openForm = null; };
+                openForm.Show();
+            }
+            catch (Exception ex)
+            {
+                ShowError("Mở form AutoSum", ex);
+            }
+        }
+    }
+
+    internal sealed class AutoSumForm : Form
+    {
+        private static readonly Color C_Primary = Color.FromArgb(37, 99, 235);
+        private static readonly Color C_PrimaryHover = Color.FromArgb(29, 78, 216);
+        private static readonly Color C_SecondaryBg = Color.FromArgb(243, 244, 246);
+        private static readonly Color C_SecondaryBgHv = Color.FromArgb(229, 231, 235);
+        private static readonly Color C_SecondaryFg = Color.FromArgb(55, 65, 81);
+        private static readonly Color C_Text = Color.FromArgb(31, 41, 55);
+        private static readonly Color C_TextMuted = Color.FromArgb(107, 114, 128);
+        private static readonly Color C_FormBg = Color.FromArgb(249, 250, 251);
+        private static readonly Color C_White = Color.White;
+        private static readonly Color C_DangerFg = Color.FromArgb(185, 28, 28);
+
+        private readonly Excel.Application app;
+
+        private RadioButton rdoVertical;   // Đổi từ CheckBox sang RadioButton
+        private RadioButton rdoHorizontal; // Đổi từ CheckBox sang RadioButton
+        private CheckBox chkStopAtFormula;
+        private CheckBox chkOverwriteFormula;
+        private Label statusLabel;
+        private Timer statusTimer;
+
+        private readonly string SettingsPath = Path.Combine(
+            Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData),
+            "ExcelTool2016", "autosum_settings.txt");
+
+        public AutoSumForm(Excel.Application app)
+        {
+            this.app = app;
+
+            Text = "AutoSum Hàng Loạt";
+            StartPosition = FormStartPosition.CenterScreen;
+            FormBorderStyle = FormBorderStyle.FixedDialog;
+            MaximizeBox = false;
+            MinimizeBox = false;
+            ClientSize = new Size(420, 340); // Tăng chiều rộng và cao để không bị cắt chữ
+            Font = new Font("Segoe UI", 9.75F);
+            BackColor = C_FormBg;
+            TopMost = true;
+
+            var lblTitle = new Label
+            {
+                Text = "Tính Tổng Tự Động",
+                Font = new Font("Segoe UI", 15F, FontStyle.Bold),
+                ForeColor = C_Text,
+                AutoSize = true,
+                Location = new Point(20, 15)
+            };
+
+            var lblSubTitle = new Label
+            {
+                Text = "Tự động điền SUM vào các ô trống đang chọn.",
+                Font = new Font("Segoe UI", 9F),
+                ForeColor = C_TextMuted,
+                AutoSize = true,
+                Location = new Point(22, 45)
+            };
+
+            var grpOptions = new GroupBox
+            {
+                Text = "Tùy chọn tính tổng",
+                Location = new Point(20, 75),
+                Size = new Size(380, 170),
+                ForeColor = C_Text
+            };
+
+            rdoVertical = new RadioButton
+            {
+                Text = "Tính theo chiều Dọc (nhìn lên trên)",
+                Checked = true,
+                Location = new Point(15, 25),
+                AutoSize = true,
+                ForeColor = C_Text
+            };
+
+            rdoHorizontal = new RadioButton
+            {
+                Text = "Tính theo chiều Ngang (nhìn sang trái)",
+                Location = new Point(15, 55),
+                AutoSize = true,
+                ForeColor = C_Text
+            };
+
+            chkStopAtFormula = new CheckBox
+            {
+                Text = "Dừng lại khi gặp ô TỔNG (SUM)",
+                Location = new Point(15, 85),
+                AutoSize = true,
+                ForeColor = C_Text
+            };
+
+            chkOverwriteFormula = new CheckBox
+            {
+                Text = "Ghi đè lên ô đã có công thức",
+                Location = new Point(15, 115),
+                AutoSize = true,
+                ForeColor = C_Primary,
+                Font = new Font("Segoe UI", 9.75F, FontStyle.Bold)
+            };
+
+            LoadSettings();
+
+            grpOptions.Controls.AddRange(new Control[] { rdoVertical, rdoHorizontal, chkStopAtFormula, chkOverwriteFormula });
+
+            var btnExecute = MakeFlatButton("THỰC HIỆN", 150, C_Primary, C_White, C_PrimaryHover);
+            btnExecute.Location = new Point(50, 270);
+            btnExecute.Click += BtnExecute_Click;
+
+            var btnClose = MakeFlatButton("Đóng", 100, C_SecondaryBg, C_SecondaryFg, C_SecondaryBgHv);
+            btnClose.Location = new Point(240, 270);
+            btnClose.Click += (s, e) => Close();
+
+            statusLabel = new Label
+            {
+                Dock = DockStyle.Bottom,
+                Height = 30,
+                TextAlign = ContentAlignment.MiddleLeft,
+                Padding = new Padding(20, 0, 20, 0),
+                Font = new Font("Segoe UI", 9F),
+                ForeColor = C_TextMuted
+            };
+            statusTimer = new Timer { Interval = 4000 };
+            statusTimer.Tick += (s, e) => { statusTimer.Stop(); statusLabel.Text = ""; };
+
+            Controls.AddRange(new Control[] { lblTitle, lblSubTitle, grpOptions, btnExecute, btnClose, statusLabel });
+        }
+
+        private void BtnExecute_Click(object sender, EventArgs e)
+        {
+            Excel.Range selection = app.Selection as Excel.Range;
+            if (selection == null)
+            {
+                SetStatus("Vui lòng chọn vùng dữ liệu!", true);
+                return;
+            }
+
+            if (selection.Cells.Count > 100000)
+            {
+                if (MessageBox.Show("Vùng chọn quá lớn (hơn 100.000 ô). Tiếp tục?", "Cảnh báo", MessageBoxButtons.YesNo, MessageBoxIcon.Warning) == DialogResult.No)
                     return;
-                }
+            }
 
-                if (blanks == null) return;
+            bool doVertical = rdoVertical.Checked;
+            bool doHorizontal = rdoHorizontal.Checked;
+            bool stopAtSum = chkStopAtFormula.Checked;
+            bool overwrite = chkOverwriteFormula.Checked;
 
-                // Cảnh báo nếu vùng chọn quá lớn (tránh treo Excel)
-                if (blanks.Cells.Count > 50000)
+            SaveSettings();
+
+            bool oldScreen = app.ScreenUpdating;
+            app.ScreenUpdating = false;
+            int sumCount = 0;
+
+            try
+            {
+                foreach (Excel.Range area in selection.Areas)
                 {
-                    if (MessageBox.Show("Vùng chọn quá lớn. Bạn có chắc muốn tiếp tục?", "Cảnh báo", MessageBoxButtons.YesNo, MessageBoxIcon.Warning) == DialogResult.No)
-                        return;
-                }
-
-                bool oldScreen = app.ScreenUpdating;
-                app.ScreenUpdating = false;
-                int sumCount = 0;
-
-                try
-                {
-                    foreach (Excel.Range cell in blanks.Cells)
+                    foreach (Excel.Range cell in area.Cells)
                     {
-                        // Kiểm tra lại xem ô có thực sự trống không
-                        if (cell.Value2 == null)
+                        bool isBlank = cell.Value2 == null || string.IsNullOrWhiteSpace(cell.Value2.ToString());
+                        bool canProcess = isBlank || (overwrite && cell.HasFormula);
+
+                        if (canProcess)
                         {
-                            if (TryAutoSum(cell)) sumCount++;
+                            bool success = false;
+
+                            // Chỉ chạy hướng được chọn (Dọc hoặc Ngang)
+                            if (doVertical)
+                                success = TryAutoSumVertical(cell, stopAtSum);
+                            else if (doHorizontal)
+                                success = TryAutoSumHorizontal(cell, stopAtSum);
+
+                            if (success) sumCount++;
                         }
                     }
-                }
-                finally
-                {
-                    app.ScreenUpdating = oldScreen;
                 }
 
                 if (sumCount > 0)
                 {
-                    app.StatusBar = $"Đã tính tổng tự động cho {sumCount} ô.";
-                    // Tự động xóa thanh trạng thái sau 3 giây
-                    System.Threading.Tasks.Task.Delay(3000).ContinueWith(t =>
-                    {
-                        try { app.StatusBar = false; } catch { }
-                    });
+                    SetStatus($"Đã tính tổng thành công {sumCount} ô.");
+                }
+                else
+                {
+                    SetStatus("Không tìm thấy dãy số hợp lệ liền kề.", true);
                 }
             }
             catch (Exception ex)
             {
-                app.ScreenUpdating = true;
-                ShowError("Tính tổng tự động", ex);
+                SetStatus("Lỗi: " + ex.Message, true);
+            }
+            finally
+            {
+                app.ScreenUpdating = oldScreen;
             }
         }
 
-        private bool TryAutoSum(Excel.Range cell)
+        private bool TryAutoSumVertical(Excel.Range cell, bool stopAtSum)
         {
-            // 1. Ưu tiên tính tổng theo chiều DỌC (nhìn lên trên)
-            if (cell.Row > 1)
+            if (cell.Row <= 1) return false;
+
+            Excel.Range above = cell.Offset[-1, 0] as Excel.Range;
+            if (!IsNumeric(above.Value2)) return false;
+
+            if (stopAtSum && IsSumFormula(above))
             {
-                Excel.Range above = cell.Offset[-1, 0] as Excel.Range;
-                if (IsNumeric(above.Value2))
-                {
-                    Excel.Range start = above;
-                    Excel.Range current = above;
-
-                    // Quét ngược lên trên cho đến khi gặp ô không phải là số
-                    while (current.Row > 1)
-                    {
-                        Excel.Range prev = current.Offset[-1, 0] as Excel.Range;
-                        if (IsNumeric(prev.Value2))
-                        {
-                            start = prev;
-                            current = prev;
-                        }
-                        else break; // Dừng lại khi gặp ô chữ (như "Tổng tiền")
-                    }
-
-                    // Ghi công thức SUM vào ô
-                    cell.Formula = "=SUM(" + start.Address + ":" + above.Address + ")";
-                    return true;
-                }
+                cell.Formula = "=SUM(" + above.Address + ")";
+                return true;
             }
 
-            // 2. Nếu không có số ở trên, thử tính tổng theo chiều NGANG (nhìn sang trái)
-            if (cell.Column > 1)
-            {
-                Excel.Range left = cell.Offset[0, -1] as Excel.Range;
-                if (IsNumeric(left.Value2))
-                {
-                    Excel.Range start = left;
-                    Excel.Range current = left;
+            Excel.Range start = above;
+            Excel.Range current = above;
 
-                    while (current.Column > 1)
-                    {
-                        Excel.Range prev = current.Offset[0, -1] as Excel.Range;
-                        if (IsNumeric(prev.Value2))
-                        {
-                            start = prev;
-                            current = prev;
-                        }
-                        else break;
-                    }
-                    cell.Formula = "=SUM(" + start.Address + ":" + left.Address + ")";
-                    return true;
-                }
+            while (current.Row > 1)
+            {
+                Excel.Range prev = current.Offset[-1, 0] as Excel.Range;
+                if (!IsNumeric(prev.Value2)) break;
+                if (stopAtSum && IsSumFormula(prev)) break;
+
+                start = prev;
+                current = prev;
             }
 
-            return false;
+            cell.Formula = "=SUM(" + start.Address + ":" + above.Address + ")";
+            return true;
+        }
+
+        private bool TryAutoSumHorizontal(Excel.Range cell, bool stopAtSum)
+        {
+            if (cell.Column <= 1) return false;
+
+            Excel.Range left = cell.Offset[0, -1] as Excel.Range;
+            if (!IsNumeric(left.Value2)) return false;
+
+            if (stopAtSum && IsSumFormula(left))
+            {
+                cell.Formula = "=SUM(" + left.Address + ")";
+                return true;
+            }
+
+            Excel.Range start = left;
+            Excel.Range current = left;
+
+            while (current.Column > 1)
+            {
+                Excel.Range prev = current.Offset[0, -1] as Excel.Range;
+                if (!IsNumeric(prev.Value2)) break;
+                if (stopAtSum && IsSumFormula(prev)) break;
+
+                start = prev;
+                current = prev;
+            }
+
+            cell.Formula = "=SUM(" + start.Address + ":" + left.Address + ")";
+            return true;
         }
 
         private bool IsNumeric(object val)
         {
             if (val == null) return false;
-            return val is double || val is int || val is decimal || val is long || val is float || val is short;
+            if (val is double || val is int || val is decimal || val is long || val is float || val is short) return true;
+            if (val is string str && double.TryParse(str, out _)) return true;
+            return false;
+        }
+
+        private bool IsSumFormula(Excel.Range r)
+        {
+            try
+            {
+                if (r.HasFormula)
+                {
+                    string f = r.Formula.ToString().ToUpper();
+                    return f.Contains("SUM");
+                }
+            }
+            catch { }
+            return false;
+        }
+
+        private void LoadSettings()
+        {
+            try
+            {
+                if (File.Exists(SettingsPath))
+                {
+                    string[] parts = File.ReadAllText(SettingsPath).Split(';');
+                    if (parts.Length >= 3)
+                    {
+                        // Tương thích ngược: nếu phần tử đầu tiên là true -> chọn dọc, false -> chọn ngang
+                        bool isVertical = bool.Parse(parts[0]);
+                        rdoVertical.Checked = isVertical;
+                        rdoHorizontal.Checked = !isVertical;
+
+                        chkStopAtFormula.Checked = bool.Parse(parts[2]);
+                        chkOverwriteFormula.Checked = parts.Length == 4 && bool.Parse(parts[3]);
+                        return;
+                    }
+                }
+            }
+            catch { }
+
+            rdoVertical.Checked = true;
+            rdoHorizontal.Checked = false;
+            chkStopAtFormula.Checked = true;
+            chkOverwriteFormula.Checked = false;
+        }
+
+        private void SaveSettings()
+        {
+            try
+            {
+                string dir = Path.GetDirectoryName(SettingsPath);
+                if (!Directory.Exists(dir)) Directory.CreateDirectory(dir);
+                // Lưu trạng thái RadioButton
+                File.WriteAllText(SettingsPath, $"{rdoVertical.Checked};{rdoHorizontal.Checked};{chkStopAtFormula.Checked};{chkOverwriteFormula.Checked}");
+            }
+            catch { }
+        }
+
+        private void SetStatus(string text, bool isError = false)
+        {
+            statusLabel.Text = text;
+            statusLabel.ForeColor = isError ? C_DangerFg : C_Primary;
+            statusTimer.Stop();
+            statusTimer.Start();
+        }
+
+        private static Button MakeFlatButton(string text, int width, Color bg, Color fg, Color hover)
+        {
+            var btn = new Button
+            {
+                Text = text,
+                Width = width,
+                Height = 36,
+                FlatStyle = FlatStyle.Flat,
+                BackColor = bg,
+                ForeColor = fg,
+                Font = new Font("Segoe UI", 10F, FontStyle.Bold),
+                Cursor = Cursors.Hand
+            };
+            btn.FlatAppearance.BorderSize = 0;
+            btn.MouseEnter += (s, e) => btn.BackColor = hover;
+            btn.MouseLeave += (s, e) => btn.BackColor = bg;
+            return btn;
         }
     }
 }
