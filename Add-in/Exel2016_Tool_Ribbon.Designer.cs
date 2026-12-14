@@ -45,6 +45,8 @@ namespace ExcelTool2016
             this.btnPrefixSuffix = this.Factory.CreateRibbonButton();
             this.E_Data = this.Factory.CreateRibbonGroup();
             this.btnUniqueText = this.Factory.CreateRibbonButton();
+            this.group1 = this.Factory.CreateRibbonGroup();
+            this.button1 = this.Factory.CreateRibbonButton();
             this.groupRange = this.Factory.CreateRibbonGroup();
             this.btnRangeSample = this.Factory.CreateRibbonButton();
             this.groupSkill = this.Factory.CreateRibbonGroup();
@@ -53,16 +55,14 @@ namespace ExcelTool2016
             this.btnAutoSample = this.Factory.CreateRibbonButton();
             this.groupSample = this.Factory.CreateRibbonGroup();
             this.btnSampleTemplate = this.Factory.CreateRibbonButton();
-            this.group1 = this.Factory.CreateRibbonGroup();
-            this.button1 = this.Factory.CreateRibbonButton();
             this.tab1.SuspendLayout();
             this.groupText.SuspendLayout();
             this.E_Data.SuspendLayout();
+            this.group1.SuspendLayout();
             this.groupRange.SuspendLayout();
             this.groupSkill.SuspendLayout();
             this.groupAuto.SuspendLayout();
             this.groupSample.SuspendLayout();
-            this.group1.SuspendLayout();
             this.SuspendLayout();
             // 
             // tab1
@@ -136,6 +136,19 @@ namespace ExcelTool2016
             this.btnUniqueText.ShowImage = true;
             this.btnUniqueText.Click += new Microsoft.Office.Tools.Ribbon.RibbonControlEventHandler(this.btnUniqueText_Click);
             // 
+            // group1
+            // 
+            this.group1.Items.Add(this.button1);
+            this.group1.Label = "Change";
+            this.group1.Name = "group1";
+            // 
+            // button1
+            // 
+            this.button1.Label = "Ghi chữ VNĐ";
+            this.button1.Name = "button1";
+            this.button1.ShowImage = true;
+            this.button1.Click += new Microsoft.Office.Tools.Ribbon.RibbonControlEventHandler(this.button1_Click);
+            // 
             // groupRange
             // 
             this.groupRange.Items.Add(this.btnRangeSample);
@@ -184,19 +197,6 @@ namespace ExcelTool2016
             this.btnSampleTemplate.Name = "btnSampleTemplate";
             this.btnSampleTemplate.Click += new Microsoft.Office.Tools.Ribbon.RibbonControlEventHandler(this.btnSampleTemplate_Click);
             // 
-            // group1
-            // 
-            this.group1.Items.Add(this.button1);
-            this.group1.Label = "Change";
-            this.group1.Name = "group1";
-            // 
-            // button1
-            // 
-            this.button1.Label = "Loc Data";
-            this.button1.Name = "button1";
-            this.button1.ShowImage = true;
-            this.button1.Click += new Microsoft.Office.Tools.Ribbon.RibbonControlEventHandler(this.button1_Click);
-            // 
             // ExcelTool2016_Tool_ribbon
             // 
             this.Name = "ExcelTool2016_Tool_ribbon";
@@ -209,6 +209,8 @@ namespace ExcelTool2016
             this.groupText.PerformLayout();
             this.E_Data.ResumeLayout(false);
             this.E_Data.PerformLayout();
+            this.group1.ResumeLayout(false);
+            this.group1.PerformLayout();
             this.groupRange.ResumeLayout(false);
             this.groupRange.PerformLayout();
             this.groupSkill.ResumeLayout(false);
@@ -217,8 +219,6 @@ namespace ExcelTool2016
             this.groupAuto.PerformLayout();
             this.groupSample.ResumeLayout(false);
             this.groupSample.PerformLayout();
-            this.group1.ResumeLayout(false);
-            this.group1.PerformLayout();
             this.ResumeLayout(false);
 
         }
