@@ -188,8 +188,8 @@
   <ItemGroup>
     <Compile Include="Add-in\Auto\Auto_ribbon.cs" />
     <Compile Include="Add-in\Auto\AutoSampleCommand.cs" />
-    <Compile Include="Add-in\Change\NumberToTextCommand.cs" />
-    <Compile Include="Add-in\Change\NumberToWords.cs" />
+    <Compile Include="Add-in\Change\NumberToWords\NumberToTextCommand.cs" />
+    <Compile Include="Add-in\Change\NumberToWords\NumberToWords.cs" />
     <Compile Include="Add-in\Data\Loc_chu.cs" />
     <Compile Include="Add-in\Range\Range_button.cs" />
     <Compile Include="Add-in\Range\RangeSampleCommand.cs" />

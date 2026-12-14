@@ -1,24 +1,15 @@
-﻿using ExcelTool2016.text;
-
-namespace ExcelTool2016
+﻿namespace ExcelTool2016
 {
     partial class ExcelTool2016_Tool_ribbon : Microsoft.Office.Tools.Ribbon.RibbonBase
     {
-        /// <summary>
-        /// Required designer variable.
-        /// </summary>
         private System.ComponentModel.IContainer components = null;
 
         public ExcelTool2016_Tool_ribbon()
-            : base(Globals.Factory.GetRibbonFactory())
+            : base(ExcelTool2016.text.Globals.Factory.GetRibbonFactory())
         {
             InitializeComponent();
         }
 
-        /// <summary> 
-        /// Clean up any resources being used.
-        /// </summary>
-        /// <param name="disposing">true if managed resources should be disposed; otherwise, false.</param>
         protected override void Dispose(bool disposing)
         {
             if (disposing && (components != null))
@@ -30,15 +21,11 @@ namespace ExcelTool2016
 
         #region Component Designer generated code
 
-        /// <summary>
-        /// Required method for Designer support - do not modify
-        /// the contents of this method with the code editor.
-        /// </summary>
         private void InitializeComponent()
         {
             this.tab1 = this.Factory.CreateRibbonTab();
             this.groupText = this.Factory.CreateRibbonGroup();
-            this.Text = this.Factory.CreateRibbonButton();
+            this.btnToggleCase = this.Factory.CreateRibbonButton();
             this.btnNumbering = this.Factory.CreateRibbonButton();
             this.btnTextList = this.Factory.CreateRibbonButton();
             this.btnFindReplace = this.Factory.CreateRibbonButton();
@@ -80,7 +67,7 @@ namespace ExcelTool2016
             // 
             // groupText
             // 
-            this.groupText.Items.Add(this.Text);
+            this.groupText.Items.Add(this.btnToggleCase);
             this.groupText.Items.Add(this.btnNumbering);
             this.groupText.Items.Add(this.btnTextList);
             this.groupText.Items.Add(this.btnFindReplace);
@@ -88,12 +75,12 @@ namespace ExcelTool2016
             this.groupText.Label = "Text";
             this.groupText.Name = "groupText";
             // 
-            // Text
+            // btnToggleCase
             // 
-            this.Text.Label = "Đổi hoa ↔ thường";
-            this.Text.Name = "Text";
-            this.Text.ShowImage = true;
-            this.Text.Click += new Microsoft.Office.Tools.Ribbon.RibbonControlEventHandler(this.btnToggleCase_Click);
+            this.btnToggleCase.Label = "Đổi hoa ↔ thường";
+            this.btnToggleCase.Name = "btnToggleCase";
+            this.btnToggleCase.ShowImage = true;
+            this.btnToggleCase.Click += new Microsoft.Office.Tools.Ribbon.RibbonControlEventHandler(this.btnToggleCase_Click);
             // 
             // btnNumbering
             // 
@@ -231,7 +218,7 @@ namespace ExcelTool2016
         internal Microsoft.Office.Tools.Ribbon.RibbonGroup groupSkill;
         internal Microsoft.Office.Tools.Ribbon.RibbonGroup groupAuto;
         internal Microsoft.Office.Tools.Ribbon.RibbonGroup groupSample;
-        internal Microsoft.Office.Tools.Ribbon.RibbonButton Text;
+        internal Microsoft.Office.Tools.Ribbon.RibbonButton btnToggleCase;
         internal Microsoft.Office.Tools.Ribbon.RibbonButton btnNumbering;
         internal Microsoft.Office.Tools.Ribbon.RibbonButton btnTextList;
         internal Microsoft.Office.Tools.Ribbon.RibbonButton btnRangeSample;
@@ -245,9 +232,9 @@ namespace ExcelTool2016
         internal Microsoft.Office.Tools.Ribbon.RibbonGroup E_Change;
         internal Microsoft.Office.Tools.Ribbon.RibbonButton btnNumberToText;
     }
-
 }
 
+// ⚠️ PHẦN QUAN TRỌNG BỊ THIẾU Ở FILE CỦA BẠN ĐÃ ĐƯỢC BỔ SUNG Ở ĐÂY
 namespace ExcelTool2016.text
 {
     partial class ThisRibbonCollection
