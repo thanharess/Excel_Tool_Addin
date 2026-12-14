@@ -104,6 +104,10 @@
     <Reference Include="System" />
     <Reference Include="System.Data" />
     <Reference Include="System.Drawing" />
+    <Reference Include="System.Windows.Controls.Ribbon">
+      <Private>False</Private>
+      <EmbedInteropTypes>False</EmbedInteropTypes>
+    </Reference>
     <Reference Include="System.Windows.Forms" />
     <Reference Include="System.Xml" />
     <Reference Include="System.Core" />
@@ -114,19 +118,19 @@
   </ItemGroup>
   <ItemGroup>
     <Reference Include="Microsoft.Office.Tools.v4.0.Framework, Version=10.0.0.0, Culture=neutral, PublicKeyToken=b03f5f7f11d50a3a, processorArchitecture=MSIL">
-      <Private>False</Private>
+      <Private>True</Private>
     </Reference>
     <Reference Include="Microsoft.VisualStudio.Tools.Applications.Runtime, Version=10.0.0.0, Culture=neutral, PublicKeyToken=b03f5f7f11d50a3a, processorArchitecture=MSIL">
-      <Private>False</Private>
+      <Private>True</Private>
     </Reference>
     <Reference Include="Microsoft.Office.Tools, Version=10.0.0.0, Culture=neutral, PublicKeyToken=b03f5f7f11d50a3a, processorArchitecture=MSIL">
-      <Private>False</Private>
+      <Private>True</Private>
     </Reference>
     <Reference Include="Microsoft.Office.Tools.Common, Version=10.0.0.0, Culture=neutral, PublicKeyToken=b03f5f7f11d50a3a, processorArchitecture=MSIL">
-      <Private>False</Private>
+      <Private>True</Private>
     </Reference>
     <Reference Include="Microsoft.Office.Tools.Excel, Version=10.0.0.0, Culture=neutral, PublicKeyToken=b03f5f7f11d50a3a, processorArchitecture=MSIL">
-      <Private>False</Private>
+      <Private>True</Private>
     </Reference>
   </ItemGroup>
   <ItemGroup>
@@ -187,16 +191,11 @@
   -->
   <ItemGroup>
     <Compile Include="Add-in\Auto Caculator EX\AutoSumSelectionCommand.cs" />
-    <Compile Include="Add-in\Auto\Auto_ribbon.cs" />
-    <Compile Include="Add-in\Auto\AutoSampleCommand.cs" />
     <Compile Include="Add-in\Change\NumberToWords\NumberToTextCommand.cs" />
     <Compile Include="Add-in\Change\NumberToWords\NumberToWords.cs" />
     <Compile Include="Add-in\Data\Loc_chu.cs" />
     <Compile Include="Add-in\Range\Range_button.cs" />
-    <Compile Include="Add-in\Range\RangeSampleCommand.cs" />
     <Compile Include="Add-in\Skill\Skill_ribbon.cs" />
-    <Compile Include="Add-in\Skill\SkillSampleCommand.cs" />
-    <Compile Include="Add-in\Sample\SampleButtonCommand.cs" />
     <Compile Include="Add-in\Exel2016_Tool_Ribbon.cs">
       <SubType>Component</SubType>
     </Compile>
@@ -214,14 +213,14 @@
       <DependentUpon>Exel2016_Tool_Ribbon.cs</DependentUpon>
     </EmbeddedResource>
     <Compile Include="Add-in\Text\NumberingCommand.cs" />
-    <Compile Include="Add-in\Text\Button\Change_Upper_leter.cs">
+    <Compile Include="Add-in\Text\Change_Upper_leter.cs">
       <SubType>Code</SubType>
     </Compile>
     <None Include="Add-in\ExcelTool2016_TemporaryKey.pfx" />
-    <None Include="Add-in\Text\Button\ThisAddIn.Designer.xml">
+    <None Include="Add-in\Text\ThisAddIn.Designer.xml">
       <DependentUpon>Change_Upper_leter.cs</DependentUpon>
     </None>
-    <Compile Include="Add-in\Text\Button\ThisAddIn.Designer.cs">
+    <Compile Include="Add-in\Text\ThisAddIn.Designer.cs">
       <DependentUpon>ThisAddIn.Designer.xml</DependentUpon>
     </Compile>
     <Compile Include="Add-in\Text\TextListCommand.cs" />
@@ -255,7 +254,9 @@
   <ItemGroup>
     <Content Include="ThisAddIn.Designer.xml" />
   </ItemGroup>
-  <ItemGroup />
+  <ItemGroup>
+    <Folder Include="Add-in\Auto\" />
+  </ItemGroup>
   <PropertyGroup>
     <VisualStudioVersion Condition="'$(VisualStudioVersion)' == ''">10.0</VisualStudioVersion>
     <VSToolsPath Condition="'$(VSToolsPath)' == ''">$(MSBuildExtensionsPath32)\Microsoft\VisualStudio\v$(VisualStudioVersion)</VSToolsPath>

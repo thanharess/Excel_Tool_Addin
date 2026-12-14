@@ -1,11 +1,9 @@
 ﻿using ExcelTool2016;
 using ExcelTool2016.ACaculater;
-using ExcelTool2016.auto;
 using ExcelTool2016.Change;
 using ExcelTool2016.Commands;
 using ExcelTool2016.data;
 using ExcelTool2016.range;
-using ExcelTool2016.sample;
 using ExcelTool2016.skill;
 using ExcelTool2016.text;
 using Microsoft.Office.Tools.Ribbon;
@@ -21,12 +19,8 @@ namespace ExcelTool2016
         private TextListCommand textListCommand;
         private PrefixSuffixCommand prefixSuffixCommand;
         private FindReplaceCommand findReplaceCommand;
-        private RangeSampleCommand rangeSampleCommand;
-        private SkillSampleCommand skillSampleCommand;
-        private AutoSampleCommand autoSampleCommand;
-        private SampleButtonCommand sampleButtonCommand;
         private UniqueTextCommand uniqueTextCommand;
-        private NumberToTextCommand numberToTextCommand; // Khai báo
+        private NumberToTextCommand numberToTextCommand; 
         private AutoSumSelectionCommand autoSumSelectionCommand;
         private void ExcelTool2016_Tool_ribbon_Load(object sender, RibbonUIEventArgs e)
         {
@@ -66,41 +60,10 @@ namespace ExcelTool2016
             uniqueTextCommand.Execute();
         }
 
-        private void btnRangeSample_Click(object sender, RibbonControlEventArgs e)
-        {
-            rangeSampleCommand.Execute();
-        }
-
-        private void btnSkillSample_Click(object sender, RibbonControlEventArgs e)
-        {
-            skillSampleCommand.Execute();
-        }
-
-        private void btnAutoSample_Click(object sender, RibbonControlEventArgs e)
-        {
-            autoSampleCommand.Execute();
-        }
-
-        private void btnSampleTemplate_Click(object sender, RibbonControlEventArgs e)
-        {
-            sampleButtonCommand.Execute();
-        }
-                private void btnSumAuto_Click(object sender, RibbonControlEventArgs e)
+         private void btnSumAuto_Click(object sender, RibbonControlEventArgs e)
         {
             autoSumSelectionCommand.Execute();
         }
-
-
-
-
-
-
-
-
-
-
-
-
 
 
 
@@ -117,10 +80,6 @@ namespace ExcelTool2016
             toggleCaseCommand = new ToggleCaseCommand(excelApplication);
             numberingCommand = new NumberingCommand(excelApplication);
             textListCommand = new TextListCommand(excelApplication);
-            rangeSampleCommand = new RangeSampleCommand();
-            skillSampleCommand = new SkillSampleCommand();
-            autoSampleCommand = new AutoSampleCommand();
-            sampleButtonCommand = new SampleButtonCommand();
             prefixSuffixCommand = new PrefixSuffixCommand(excelApplication);
             findReplaceCommand = new FindReplaceCommand(excelApplication);
             uniqueTextCommand = new UniqueTextCommand(excelApplication);
