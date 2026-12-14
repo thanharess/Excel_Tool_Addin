@@ -194,9 +194,7 @@
     <Compile Include="Add-in\Skill\Skill_ribbon.cs" />
     <Compile Include="Add-in\Skill\SkillSampleCommand.cs" />
     <Compile Include="Add-in\Sample\SampleButtonCommand.cs" />
-    <Compile Include="Add-in\Exel2016_Tool_Ribbon.cs">
-      <SubType>Component</SubType>
-    </Compile>
+    <Compile Include="Add-in\Exel2016_Tool_Ribbon.cs" />
     <Compile Include="Add-in\Exel2016_Tool_Ribbon.Designer.cs">
       <DependentUpon>Exel2016_Tool_Ribbon.cs</DependentUpon>
     </Compile>
