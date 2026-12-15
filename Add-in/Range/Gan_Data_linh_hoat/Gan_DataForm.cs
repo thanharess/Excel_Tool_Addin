@@ -14,6 +14,11 @@ namespace ExcelTool2016.range
         // ── Palette ──
         private static readonly Color C_Primary = Color.FromArgb(37, 99, 235);
         private static readonly Color C_PrimaryHover = Color.FromArgb(29, 78, 216);
+        private static readonly Color C_Teal = Color.FromArgb(15, 118, 110);
+        private static readonly Color C_TealHover = Color.FromArgb(17, 94, 89);
+        private static readonly Color C_Danger = Color.FromArgb(220, 38, 38);
+        private static readonly Color C_DangerHover = Color.FromArgb(185, 28, 28);
+        private static readonly Color C_HeaderBg = Color.FromArgb(30, 58, 138);
         private static readonly Color C_SecondaryBg = Color.FromArgb(243, 244, 246);
         private static readonly Color C_SecondaryBgHv = Color.FromArgb(229, 231, 235);
         private static readonly Color C_SecondaryFg = Color.FromArgb(55, 65, 81);
@@ -24,6 +29,7 @@ namespace ExcelTool2016.range
         private static readonly Color C_ResultBg = Color.FromArgb(239, 246, 255);
         private static readonly Color C_ModifiedBg = Color.FromArgb(220, 252, 231);
         private static readonly Color C_UnmodifiedBg = Color.FromArgb(243, 244, 246);
+        private static readonly Color C_CurrentRowHighlight = Color.FromArgb(224, 242, 254); // Xanh da trời rất nhẹ, dễ dò hàng
 
         private readonly Excel.Application app;
         private readonly List<Gan_Data> items;
@@ -43,19 +49,19 @@ namespace ExcelTool2016.range
             FormBorderStyle = FormBorderStyle.Sizable;
             MaximizeBox = false;
             MinimizeBox = false;
-            ClientSize = new Size(980, 620);
+            ClientSize = new Size(1060, 620);
             Font = new Font("Segoe UI", 9.75F);
             BackColor = C_FormBg;
             TopMost = true;
             AutoScaleMode = AutoScaleMode.Font;
 
             int margin = 20;
-            int contentWidth = 940;
+            int contentWidth = 1020;
 
             // ── Header ──
             var lblTitle = new Label
             {
-                Text = "Chuẩn bị dữ liệu gán",
+                Text = "GÁN DỮ LIỆU NHANH",
                 Font = new Font("Segoe UI", 14F, FontStyle.Bold),
                 ForeColor = C_Text,
                 AutoSize = true,
@@ -64,7 +70,8 @@ namespace ExcelTool2016.range
 
             var lblHint = new Label
             {
-                Text = "Hướng dẫn: Các dòng chưa sửa hiển thị công thức/giá trị gốc đang có. Dòng nào Pick/Sửa sẽ thay thế vào 'Giá trị gốc' (nền xanh) và ghi đè lên Excel.",
+                Text = "Hướng dẫn: Quét giá trị bắt đầu từ STT hoặc tên (tính từ cột đầu tiên đến cột cần gán giá trị không được dán Tên bảng).\n" +
+            "Dòng nào Sửa sẽ cập nhật vào 'Giá trị sẽ gán' và 'Kết quả hiển thị'.",
                 Font = new Font("Segoe UI", 8.5F, FontStyle.Italic),
                 ForeColor = C_TextMuted,
                 AutoSize = true,
@@ -74,9 +81,11 @@ namespace ExcelTool2016.range
             // ── DataGridView ──
             dgvData = new DataGridView
             {
-                Location = new Point(margin, 75),
-                Size = new Size(contentWidth, 430),
-                Anchor = AnchorStyles.Top | AnchorStyles.Bottom | AnchorStyles.Left | AnchorStyles.Right,
+                Location = new Point(margin, 86),
+                Size = new Size(contentWidth, 419),
+                // ... giữ nguyên các thuộc tính khác
+           
+            Anchor = AnchorStyles.Top | AnchorStyles.Bottom | AnchorStyles.Left | AnchorStyles.Right,
                 AllowUserToAddRows = false,
                 AllowUserToDeleteRows = false,
                 SelectionMode = DataGridViewSelectionMode.CellSelect,
@@ -88,96 +97,100 @@ namespace ExcelTool2016.range
                 EditMode = DataGridViewEditMode.EditOnEnter
             };
 
+            dgvData.EnableHeadersVisualStyles = false;
+            dgvData.ColumnHeadersDefaultCellStyle.BackColor = C_HeaderBg;
+            dgvData.ColumnHeadersDefaultCellStyle.ForeColor = C_White;
+            dgvData.ColumnHeadersDefaultCellStyle.SelectionBackColor = C_HeaderBg;
+            dgvData.ColumnHeadersDefaultCellStyle.SelectionForeColor = C_White;
+            dgvData.ColumnHeadersDefaultCellStyle.Font = new Font("Segoe UI", 9.75F, FontStyle.Bold);
+            dgvData.ColumnHeadersDefaultCellStyle.Alignment = DataGridViewContentAlignment.MiddleLeft;
+            dgvData.ColumnHeadersHeightSizeMode = DataGridViewColumnHeadersHeightSizeMode.EnableResizing;
+            dgvData.ColumnHeadersHeight = 45;
+
             dgvData.CellContentClick += DgvData_CellContentClick;
             dgvData.CurrentCellDirtyStateChanged += DgvData_CurrentCellDirtyStateChanged;
             dgvData.CellValueChanged += DgvData_CellValueChanged;
-            // In đậm chữ cho phần Header của bảng
-            // Đổi màu header sang xanh navy đậm + chữ trắng in đậm
-            dgvData.EnableHeadersVisualStyles = false;
+            dgvData.SelectionChanged += DgvData_SelectionChanged;
 
-            dgvData.ColumnHeadersDefaultCellStyle.BackColor = Color.FromArgb(30, 58, 138);
-            dgvData.ColumnHeadersDefaultCellStyle.ForeColor = Color.White;
-            dgvData.ColumnHeadersDefaultCellStyle.SelectionBackColor = Color.FromArgb(30, 58, 138);
-            dgvData.ColumnHeadersDefaultCellStyle.SelectionForeColor = Color.White;
-            dgvData.ColumnHeadersDefaultCellStyle.Font = new Font("Segoe UI", 9.75F, FontStyle.Bold);
-            dgvData.ColumnHeadersDefaultCellStyle.Alignment = DataGridViewContentAlignment.MiddleLeft;
-            dgvData.ColumnHeadersBorderStyle = DataGridViewHeaderBorderStyle.Single;
-            dgvData.ColumnHeadersHeightSizeMode = DataGridViewColumnHeadersHeightSizeMode.EnableResizing;
-            dgvData.ColumnHeadersHeight = 38;
-
-            // Khởi tạo cột: cố định chiều ngang cho 'Lấy GT' và 'Gán vị trí (CT)', giãn cho các cột còn lại
-            var colName = new DataGridViewTextBoxColumn
+            // Các cột giãn linh hoạt
+            dgvData.Columns.Add(new DataGridViewTextBoxColumn
             {
                 Name = "colName",
                 HeaderText = "Tên",
                 ReadOnly = true,
                 AutoSizeMode = DataGridViewAutoSizeColumnMode.Fill,
-                FillWeight = 20,
-                            };
+                FillWeight = 17
+            });
 
-            var colSource = new DataGridViewTextBoxColumn
+            dgvData.Columns.Add(new DataGridViewTextBoxColumn
             {
-                Name = "colSource",
-                HeaderText = "Giá trị gốc (Bị thay thế khi gán giá trị)",
+                Name = "colInner",
+                HeaderText = "Tên",
                 ReadOnly = true,
                 AutoSizeMode = DataGridViewAutoSizeColumnMode.Fill,
-                FillWeight = 16
-            };
+                FillWeight = 14
+            });
 
-            var colPick = new DataGridViewButtonColumn
+            dgvData.Columns.Add(new DataGridViewTextBoxColumn
+            {
+                Name = "colSource",
+                HeaderText = "Giá trị gốc cần thay thế (Ô ngoài cùng)",
+                ReadOnly = true,
+                AutoSizeMode = DataGridViewAutoSizeColumnMode.Fill,
+                FillWeight = 15
+            });
+
+            // Cột cố định chiều ngang: Lấy GT
+            dgvData.Columns.Add(new DataGridViewButtonColumn
             {
                 Name = "colPick",
-                HeaderText = "Chọn ô lấy GT",
+                HeaderText = "Lấy dữ liệu",
                 Text = "Pick",
                 UseColumnTextForButtonValue = true,
                 AutoSizeMode = DataGridViewAutoSizeColumnMode.None,
-                Width = 65,
+                Width = 68,
                 Resizable = DataGridViewTriState.False
-            };
+            });
 
-            var colAssign = new DataGridViewTextBoxColumn
+            dgvData.Columns.Add(new DataGridViewTextBoxColumn
             {
                 Name = "colAssign",
-                HeaderText = "Giá trị sẽ gán (Nội dung/CT - Sửa được)",
+                HeaderText = "Giá trị sẽ thay thế (Giá trị, công thức - Sửa được)",
                 ReadOnly = false,
                 AutoSizeMode = DataGridViewAutoSizeColumnMode.Fill,
-                FillWeight = 24
-            };
+                FillWeight = 22
+            });
 
-            var colUseFormula = new DataGridViewCheckBoxColumn
+            // Cột cố định chiều ngang (thu gọn): Gán vị trí (CT)
+            dgvData.Columns.Add(new DataGridViewCheckBoxColumn
             {
                 Name = "colUseFormula",
-                HeaderText = "Gán vị trí",
+                HeaderText = "Gán bằng vị trí",
                 ReadOnly = false,
                 AutoSizeMode = DataGridViewAutoSizeColumnMode.None,
-                Width = 55,
+                Width = 76,
                 Resizable = DataGridViewTriState.False,
                 DefaultCellStyle = new DataGridViewCellStyle
                 {
                     Alignment = DataGridViewContentAlignment.MiddleCenter
                 }
-            };
+            });
 
-            var colResult = new DataGridViewTextBoxColumn
+            dgvData.Columns.Add(new DataGridViewTextBoxColumn
             {
                 Name = "colResult",
                 HeaderText = "Kết quả hiển thị",
                 ReadOnly = true,
                 AutoSizeMode = DataGridViewAutoSizeColumnMode.Fill,
-                FillWeight = 26
-            };
-
-            dgvData.Columns.AddRange(new DataGridViewColumn[]
-            {
-    colName, colSource, colPick, colAssign, colUseFormula, colResult
+                FillWeight = 22
             });
 
-            // Khởi tạo ban đầu: hiển thị công thức gốc ở colAssign và kết quả gốc ở colResult
             foreach (var item in items)
             {
                 string initialResult = item.SourceValue?.ToString() ?? "";
                 int rowIdx = dgvData.Rows.Add(
                     item.Name,
+                    item.InnerValue,
                     item.SourceValue,
                     "Pick",
                     item.AssignContent,
@@ -188,28 +201,18 @@ namespace ExcelTool2016.range
             }
 
             // ── Nút bấm ──
-            // ── Màu nút bấm (dễ phân biệt theo mức độ thao tác) ──
-            Color tealBg = Color.FromArgb(15, 118, 110);
-            Color tealHover = Color.FromArgb(17, 94, 89);
-
-            Color blueBg = Color.FromArgb(37, 99, 235);
-            Color blueHover = Color.FromArgb(29, 78, 216);
-
-            Color closeBg = Color.FromArgb(220, 38, 38);
-            Color closeHover = Color.FromArgb(185, 28, 28);
-
-            var btnAssignSelected = MakeFlatButton("GÁN Ô ĐANG CHỌN", 195, tealBg, C_White, tealHover);
+            var btnAssignSelected = MakeFlatButton("GÁN Ô ĐANG CHỌN", 195, C_Teal, C_White, C_TealHover);
             btnAssignSelected.Location = new Point(margin, 525);
             btnAssignSelected.Anchor = AnchorStyles.Bottom | AnchorStyles.Left;
             btnAssignSelected.Click += BtnAssignSelected_Click;
 
-            var btnAssignAll = MakeFlatButton("GÁN TẤT CẢ (DÒNG ĐÃ PICK/SỬA)", 250, blueBg, C_White, blueHover);
+            var btnAssignAll = MakeFlatButton("GÁN TẤT CẢ (CẤC Ô ĐÃ CHỌN/SỬA)", 250, C_Primary, C_White, C_PrimaryHover);
             btnAssignAll.Location = new Point(margin + 205, 525);
             btnAssignAll.Anchor = AnchorStyles.Bottom | AnchorStyles.Left;
             btnAssignAll.Click += BtnAssignAll_Click;
 
-            var btnClose = MakeFlatButton("Đóng", 100, closeBg, C_White, closeHover);
-            btnClose.Location = new Point(840, 525);
+            var btnClose = MakeFlatButton("ĐÓNG", 100, C_Danger, C_White, C_DangerHover);
+            btnClose.Location = new Point(940, 525);
             btnClose.Anchor = AnchorStyles.Bottom | AnchorStyles.Right;
             btnClose.Click += (s, e) => this.Close();
 
@@ -221,7 +224,7 @@ namespace ExcelTool2016.range
                 AutoSize = true,
                 ForeColor = C_TextMuted,
                 Font = new Font("Segoe UI", 8.5F),
-                Text = "Chưa có dòng nào được Pick/Sửa."
+                Text = "Chưa có dòng nào được Sửa."
             };
 
             Controls.AddRange(new Control[]
@@ -230,33 +233,63 @@ namespace ExcelTool2016.range
             });
         }
 
-        private void ApplyRowVisual(DataGridViewRow row, bool isModified)
+        private int lastHighlightedRowIndex = -1;
+
+        private void DgvData_SelectionChanged(object sender, EventArgs e)
         {
-            Color bg = isModified ? C_ModifiedBg : C_UnmodifiedBg;
-            row.DefaultCellStyle.BackColor = bg;
+            int currentRowIdx = dgvData.CurrentCell != null
+                ? dgvData.CurrentCell.RowIndex
+                : (dgvData.CurrentRow != null ? dgvData.CurrentRow.Index : -1);
 
-            if (isModified)
+            if (currentRowIdx == lastHighlightedRowIndex) return;
+
+            int prevRowIdx = lastHighlightedRowIndex;
+            lastHighlightedRowIndex = currentRowIdx;
+
+            if (prevRowIdx >= 0 && prevRowIdx < dgvData.Rows.Count)
             {
-                row.Cells["colSource"].Style.BackColor = C_ModifiedBg;
-                row.Cells["colSource"].Style.ForeColor = Color.FromArgb(21, 128, 61);
-                row.Cells["colSource"].Style.Font = new Font("Segoe UI", 9.75F, FontStyle.Bold);
-
-                row.Cells["colResult"].Style.BackColor = C_ResultBg;
-                row.Cells["colResult"].Style.ForeColor = C_Primary;
-                row.Cells["colResult"].Style.Font = new Font("Segoe UI", 9.75F, FontStyle.Bold);
+                ApplyRowVisual(dgvData.Rows[prevRowIdx], items[prevRowIdx].IsModified);
             }
-            else
-            {
-                row.Cells["colSource"].Style.BackColor = C_UnmodifiedBg;
-                row.Cells["colSource"].Style.ForeColor = C_Text;
-                row.Cells["colSource"].Style.Font = new Font("Segoe UI", 9.75F, FontStyle.Regular);
 
-                row.Cells["colResult"].Style.BackColor = C_ResultBg;
-                row.Cells["colResult"].Style.ForeColor = C_TextMuted;
-                row.Cells["colResult"].Style.Font = new Font("Segoe UI", 9.75F, FontStyle.Regular);
+            if (currentRowIdx >= 0 && currentRowIdx < dgvData.Rows.Count)
+            {
+                ApplyRowVisual(dgvData.Rows[currentRowIdx], items[currentRowIdx].IsModified);
             }
         }
 
+        private void ApplyRowVisual(DataGridViewRow row, bool isModified)
+        {
+            bool isCurrentRow = dgvData.CurrentCell != null && row.Index == dgvData.CurrentCell.RowIndex;
+
+            // Màu nền chung cho các ô trong hàng: ưu tiên highlight hàng đang đứng để dễ dò ngang
+            Color rowBg = isCurrentRow
+                ? C_CurrentRowHighlight
+                : (isModified ? C_ModifiedBg : C_UnmodifiedBg);
+
+            row.DefaultCellStyle.BackColor = rowBg;
+
+            foreach (DataGridViewCell cell in row.Cells)
+            {
+                // Giữ nguyên nút Pick để không bị đổi màu nền nút
+                if (cell.OwningColumn != null && cell.OwningColumn.Name == "colPick")
+                    continue;
+
+                cell.Style.BackColor = rowBg;
+            }
+
+            // Giữ điểm nhấn chữ cho cột giá trị gốc / kết quả khi dòng đã được sửa
+            if (row.Cells["colSource"] != null)
+            {
+                row.Cells["colSource"].Style.ForeColor = isModified ? Color.FromArgb(21, 128, 61) : C_Text;
+                row.Cells["colSource"].Style.Font = new Font("Segoe UI", 9.75F, isModified ? FontStyle.Bold : FontStyle.Regular);
+            }
+
+            if (row.Cells["colResult"] != null)
+            {
+                row.Cells["colResult"].Style.ForeColor = isModified ? C_Primary : C_TextMuted;
+                row.Cells["colResult"].Style.Font = new Font("Segoe UI", 9.75F, isModified ? FontStyle.Bold : FontStyle.Regular);
+            }
+        }
         private string EvaluateExcelResult(string content, Gan_Data item)
         {
             if (string.IsNullOrWhiteSpace(content)) return "";
@@ -287,12 +320,12 @@ namespace ExcelTool2016.range
                 if (eval is Excel.Range rng)
                 {
                     object val = rng.Value2;
-                    System.Runtime.InteropServices.Marshal.ReleaseComObject(rng);
+                    Marshal.ReleaseComObject(rng);
                     eval = val;
                 }
-                else if (eval != null && System.Runtime.InteropServices.Marshal.IsComObject(eval))
+                else if (eval != null && Marshal.IsComObject(eval))
                 {
-                    System.Runtime.InteropServices.Marshal.ReleaseComObject(eval);
+                    Marshal.ReleaseComObject(eval);
                     return "#VALUE!";
                 }
 
@@ -321,14 +354,16 @@ namespace ExcelTool2016.range
                     item.IsModified = true;
                 }
 
-                // Luôn giữ nguyên giá trị gốc ở cột colSource như bản cũ
+                dgvData.Rows[rowIndex].Cells["colInner"].Value = item.InnerValue;
                 dgvData.Rows[rowIndex].Cells["colSource"].Value = item.SourceValue;
 
                 if (!item.IsModified)
                 {
-                    dgvData.Rows[rowIndex].Cells["colAssign"].Value = !string.IsNullOrEmpty(item.SourceFormula)
+                    object defaultAssign = !string.IsNullOrEmpty(item.SourceFormula)
                         ? (object)item.SourceFormula
-                        : item.SourceValue;
+                        : (!string.IsNullOrEmpty(item.InnerFormula) ? (object)item.InnerFormula : item.SourceValue);
+
+                    dgvData.Rows[rowIndex].Cells["colAssign"].Value = defaultAssign;
                     dgvData.Rows[rowIndex].Cells["colResult"].Value = item.SourceValue?.ToString() ?? "";
                     ApplyRowVisual(dgvData.Rows[rowIndex], false);
                     return;
@@ -373,8 +408,8 @@ namespace ExcelTool2016.range
         {
             int modifiedCount = items.Count(x => x.IsModified);
             lblStatus.Text = modifiedCount > 0
-                ? $"Đã chọn sửa {modifiedCount}/{items.Count} dòng. Dòng chưa Pick/Sửa sẽ giữ nguyên và được bỏ qua."
-                : "Chưa có dòng nào được Pick/Sửa. Hãy bấm 'Pick' hoặc sửa tay trước khi gán.";
+                ? $"Đã chọn sửa {modifiedCount}/{items.Count} dòng. Dòng chưa sửa sẽ giữ nguyên và được bỏ qua."
+                : "Chưa có dòng nào được sửa. Hãy bấm 'Pick' hoặc sửa tay trước khi gán.";
             lblStatus.ForeColor = modifiedCount > 0 ? C_Primary : C_TextMuted;
         }
 
@@ -459,7 +494,7 @@ namespace ExcelTool2016.range
             int rowIndex = dgvData.CurrentRow.Index;
             if (!items[rowIndex].IsModified)
             {
-                lblStatus.Text = "Dòng này chưa được Pick hoặc sửa. Không được phép gán!";
+                lblStatus.Text = "Dòng này chưa được sửa. Không được phép gán!";
                 lblStatus.ForeColor = Color.Red;
                 return;
             }
@@ -479,7 +514,7 @@ namespace ExcelTool2016.range
 
             ApplyRowVisual(dgvData.Rows[rowIndex], false);
 
-            lblStatus.Text = $"Đã thay thế ô gốc dòng {rowIndex + 1} ({item.Name}) bằng kết quả: {resultStr}";
+            lblStatus.Text = $"Đã gán dòng {rowIndex + 1} ({item.Name}) -> Kết quả: {resultStr}";
             lblStatus.ForeColor = C_Primary;
         }
 
@@ -496,7 +531,7 @@ namespace ExcelTool2016.range
 
             if (modifiedIndices.Count == 0)
             {
-                lblStatus.Text = "Không có dòng nào được Pick/Sửa. Hãy Pick ít nhất 1 dòng trước khi gán!";
+                lblStatus.Text = "Không có dòng nào được Sửa. Hãy sửa ít nhất 1 dòng trước khi gán!";
                 lblStatus.ForeColor = Color.Red;
                 return;
             }
@@ -527,7 +562,7 @@ namespace ExcelTool2016.range
                     assignedCount++;
                 }
 
-                lblStatus.Text = $"Đã thay thế thành công {assignedCount} ô Giá trị gốc trên Excel (giữ nguyên {items.Count - assignedCount} dòng chưa sửa).";
+                lblStatus.Text = $"Đã gán thành công {assignedCount} dòng đã Sửa (giữ nguyên {items.Count - assignedCount} dòng chưa sửa).";
                 lblStatus.ForeColor = C_Primary;
             }
             catch (Exception ex)
