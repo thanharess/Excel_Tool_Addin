@@ -6,6 +6,7 @@ using System.Runtime.InteropServices;
 using System.Threading;
 using System.Windows.Forms;
 using Excel = Microsoft.Office.Interop.Excel;
+using System.Globalization;
 
 namespace ExcelTool2016.range
 {
@@ -188,11 +189,11 @@ namespace ExcelTool2016.range
 
             foreach (var item in items)
             {
-                string initialResult = item.SourceValue?.ToString() ?? "";
+                string initialResult = FormatDisplayValue(item.SourceValue);
                 int rowIdx = dgvData.Rows.Add(
                     item.Name,
-                    item.InnerValue,
-                    item.SourceValue,
+                    FormatDisplayValue(item.InnerValue),
+                    FormatDisplayValue(item.SourceValue),
                     "Pick",
                     item.AssignContent,
                     item.UseFormula,
@@ -368,8 +369,7 @@ namespace ExcelTool2016.range
                     item.IsModified = true;
                 }
 
-                dgvData.Rows[rowIndex].Cells["colInner"].Value = item.InnerValue;
-                dgvData.Rows[rowIndex].Cells["colSource"].Value = item.SourceValue;
+                dgvData.Rows[rowIndex].Cells["colInner"].Value = FormatDisplayValue(item.InnerValue);
 
                 if (!item.IsModified)
                 {
@@ -377,8 +377,10 @@ namespace ExcelTool2016.range
                         ? (object)item.SourceFormula
                         : (!string.IsNullOrEmpty(item.InnerFormula) ? (object)item.InnerFormula : item.SourceValue);
 
+                    string origFormatted = FormatDisplayValue(item.SourceValue);
+                    dgvData.Rows[rowIndex].Cells["colSource"].Value = origFormatted;
                     dgvData.Rows[rowIndex].Cells["colAssign"].Value = defaultAssign;
-                    dgvData.Rows[rowIndex].Cells["colResult"].Value = item.SourceValue?.ToString() ?? "";
+                    dgvData.Rows[rowIndex].Cells["colResult"].Value = origFormatted;
                     ApplyRowVisual(dgvData.Rows[rowIndex], false);
                     return;
                 }
@@ -406,8 +408,11 @@ namespace ExcelTool2016.range
                 }
 
                 string contentStr = item.AssignContent?.ToString() ?? "";
-                string resultStr = EvaluateExcelResult(contentStr, item);
+                string rawResult = EvaluateExcelResult(contentStr, item);
+                string resultStr = FormatEvaluatedOutput(rawResult);
 
+                // Nếu muốn 'Giá trị gốc cần thay thế' đổi sang kết quả mới khi sửa thì bật dòng dưới;
+                // còn nếu muốn giữ nguyên giá trị gốc ban đầu để đối chiếu thì giữ nguyên dòng origFormatted
                 dgvData.Rows[rowIndex].Cells["colResult"].Value = resultStr;
                 ApplyRowVisual(dgvData.Rows[rowIndex], true);
             }
@@ -615,7 +620,65 @@ namespace ExcelTool2016.range
                 app.ScreenUpdating = oldScreenUpdating;
             }
         }
+        private string FormatDisplayValue(object val)
+        {
+            object converted = Gan_Data_linh_HoatCommand.ConvertExcelError(val);
+            if (converted == null) return "";
 
+            // Dùng chuẩn Việt Nam (ví dụ: 109.155,878 hoặc 145.313,246)
+            // Nếu muốn theo chuẩn Windows/Excel hiện tại của máy, đổi CultureInfo.GetCultureInfo("vi-VN") thành CultureInfo.CurrentCulture
+            var culture = CultureInfo.GetCultureInfo("vi-VN");
+
+            if (converted is double d)
+            {
+                if (double.IsNaN(d) || double.IsInfinity(d)) return "#NUM!";
+                double rounded = Math.Round(d, 6);
+
+                // Nếu là số nguyên (không có phần lẻ thập phân)
+                if (Math.Abs(rounded % 1) < 1e-9)
+                    return rounded.ToString("#,##0", culture);
+
+                // Nếu có phần lẻ thập phân: có dấu phân cách nghìn + tối đa 6 số lẻ, bỏ số 0 thừa cuối
+                return rounded.ToString("#,##0.######", culture);
+            }
+
+            if (converted is float f)
+            {
+                double rounded = Math.Round((double)f, 6);
+                if (Math.Abs(rounded % 1) < 1e-9)
+                    return rounded.ToString("#,##0", culture);
+
+                return rounded.ToString("#,##0.######", culture);
+            }
+
+            if (converted is decimal dec)
+            {
+                decimal rounded = Math.Round(dec, 6);
+                if (rounded % 1 == 0)
+                    return rounded.ToString("#,##0", culture);
+
+                return rounded.ToString("#,##0.######", culture);
+            }
+
+            return converted.ToString();
+        }
+        private string FormatEvaluatedOutput(string rawResult)
+        {
+            if (string.IsNullOrWhiteSpace(rawResult)) return "";
+
+            string trimmed = rawResult.Trim();
+            if (trimmed.StartsWith("#")) return trimmed; // Giữ nguyên lỗi Excel như #VALUE!, #REF!, #NUM!
+
+            // Thử parse số theo cả CurrentCulture, vi-VN và invariant để không hụt khi chuỗi dùng '.' hoặc ','
+            if (double.TryParse(trimmed, NumberStyles.Any, CultureInfo.CurrentCulture, out double dVal) ||
+                double.TryParse(trimmed, NumberStyles.Any, CultureInfo.GetCultureInfo("vi-VN"), out dVal) ||
+                double.TryParse(trimmed, NumberStyles.Any, CultureInfo.InvariantCulture, out dVal))
+            {
+                return FormatDisplayValue(dVal);
+            }
+
+            return rawResult;
+        }
         private static Button MakeFlatButton(string text, int width, Color bg, Color fg, Color hover)
         {
             var btn = new Button
