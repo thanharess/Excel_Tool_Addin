@@ -111,13 +111,13 @@ namespace ExcelTool2016.range
                 HeaderText = "Tên",
                 ReadOnly = true,
                 AutoSizeMode = DataGridViewAutoSizeColumnMode.Fill,
-                FillWeight = 20
-            };
+                FillWeight = 20,
+                            };
 
             var colSource = new DataGridViewTextBoxColumn
             {
                 Name = "colSource",
-                HeaderText = "Giá trị gốc (Bị thay thế khi gán)",
+                HeaderText = "Giá trị gốc (Bị thay thế khi gán giá trị)",
                 ReadOnly = true,
                 AutoSizeMode = DataGridViewAutoSizeColumnMode.Fill,
                 FillWeight = 16
@@ -126,11 +126,11 @@ namespace ExcelTool2016.range
             var colPick = new DataGridViewButtonColumn
             {
                 Name = "colPick",
-                HeaderText = "Lấy GT",
+                HeaderText = "Chọn ô lấy GT",
                 Text = "Pick",
                 UseColumnTextForButtonValue = true,
                 AutoSizeMode = DataGridViewAutoSizeColumnMode.None,
-                Width = 60,
+                Width = 65,
                 Resizable = DataGridViewTriState.False
             };
 
@@ -146,7 +146,7 @@ namespace ExcelTool2016.range
             var colUseFormula = new DataGridViewCheckBoxColumn
             {
                 Name = "colUseFormula",
-                HeaderText = "Gán vị trí (CT)",
+                HeaderText = "Gán vị trí",
                 ReadOnly = false,
                 AutoSizeMode = DataGridViewAutoSizeColumnMode.None,
                 Width = 55,
@@ -160,7 +160,7 @@ namespace ExcelTool2016.range
             var colResult = new DataGridViewTextBoxColumn
             {
                 Name = "colResult",
-                HeaderText = "Kết quả hiển thị (Không sửa)",
+                HeaderText = "Kết quả hiển thị",
                 ReadOnly = true,
                 AutoSizeMode = DataGridViewAutoSizeColumnMode.Fill,
                 FillWeight = 26
