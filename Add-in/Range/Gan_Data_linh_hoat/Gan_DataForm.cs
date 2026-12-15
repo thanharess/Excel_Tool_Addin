@@ -196,7 +196,7 @@ namespace ExcelTool2016.range
             {
                 Name = "colJump",
                 HeaderText = "Vị trí",
-                Text = "Đi tới",
+                Text = "Vị Trí",
                 UseColumnTextForButtonValue = true,
                 AutoSizeMode = DataGridViewAutoSizeColumnMode.None,
                 MinimumWidth = 64,
