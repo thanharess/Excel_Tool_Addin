@@ -381,7 +381,10 @@ namespace ExcelTool2016.range
                     item.IsModified = true;
                 }
 
+                string origFormatted = FormatDisplayValue(item.SourceValue);
                 dgvData.Rows[rowIndex].Cells["colInner"].Value = FormatDisplayValue(item.InnerValue);
+                // Luôn giữ nguyên giá trị gốc ban đầu để đối chiếu
+                dgvData.Rows[rowIndex].Cells["colSource"].Value = origFormatted;
 
                 if (!item.IsModified)
                 {
@@ -389,8 +392,6 @@ namespace ExcelTool2016.range
                         ? (object)item.SourceFormula
                         : (!string.IsNullOrEmpty(item.InnerFormula) ? (object)item.InnerFormula : item.SourceValue);
 
-                    string origFormatted = FormatDisplayValue(item.SourceValue);
-                    dgvData.Rows[rowIndex].Cells["colSource"].Value = origFormatted;
                     dgvData.Rows[rowIndex].Cells["colAssign"].Value = defaultAssign;
                     dgvData.Rows[rowIndex].Cells["colResult"].Value = origFormatted;
                     ApplyRowVisual(dgvData.Rows[rowIndex], false);
@@ -423,15 +424,9 @@ namespace ExcelTool2016.range
                 string rawResult = EvaluateExcelResult(contentStr, item);
                 string resultStr = FormatEvaluatedOutput(rawResult);
 
-                // Cập nhật cột Giá trị gốc cần thay thế theo kết quả mới khi dòng đã sửa
-                dgvData.Rows[rowIndex].Cells["colSource"].Value = resultStr;
+                // Chỉ cập nhật cột Kết quả hiển thị, giữ nguyên giá trị gốc ban đầu ở colSource
                 dgvData.Rows[rowIndex].Cells["colResult"].Value = resultStr;
                 ApplyRowVisual(dgvData.Rows[rowIndex], true);
-
-                // Nếu muốn 'Giá trị gốc cần thay thế' đổi sang kết quả mới khi sửa thì bật dòng dưới;
-                // còn nếu muốn giữ nguyên giá trị gốc ban đầu để đối chiếu thì giữ nguyên dòng origFormatted
-              //  dgvData.Rows[rowIndex].Cells["colResult"].Value = resultStr;
-               // ApplyRowVisual(dgvData.Rows[rowIndex], true);
             }
             finally
             {
