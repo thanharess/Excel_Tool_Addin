@@ -75,35 +75,30 @@
             // 
             this.btnToggleCase.Label = "Đổi hoa ↔ thường";
             this.btnToggleCase.Name = "btnToggleCase";
-            this.btnToggleCase.ShowImage = true;
             this.btnToggleCase.Click += new Microsoft.Office.Tools.Ribbon.RibbonControlEventHandler(this.btnToggleCase_Click);
             // 
             // btnNumbering
             // 
             this.btnNumbering.Label = "Ghi số thứ tự";
             this.btnNumbering.Name = "btnNumbering";
-            this.btnNumbering.ShowImage = true;
             this.btnNumbering.Click += new Microsoft.Office.Tools.Ribbon.RibbonControlEventHandler(this.btnNumbering_Click);
             // 
             // btnTextList
             // 
             this.btnTextList.Label = "Text List";
             this.btnTextList.Name = "btnTextList";
-            this.btnTextList.ShowImage = true;
             this.btnTextList.Click += new Microsoft.Office.Tools.Ribbon.RibbonControlEventHandler(this.btnTextList_Click);
             // 
             // btnFindReplace
             // 
             this.btnFindReplace.Label = "Thay chữ";
             this.btnFindReplace.Name = "btnFindReplace";
-            this.btnFindReplace.ShowImage = true;
             this.btnFindReplace.Click += new Microsoft.Office.Tools.Ribbon.RibbonControlEventHandler(this.btnFindReplace_Click);
             // 
             // btnPrefixSuffix
             // 
             this.btnPrefixSuffix.Label = "Thêm chữ";
             this.btnPrefixSuffix.Name = "btnPrefixSuffix";
-            this.btnPrefixSuffix.ShowImage = true;
             this.btnPrefixSuffix.Click += new Microsoft.Office.Tools.Ribbon.RibbonControlEventHandler(this.btnPrefixSuffix_Click);
             // 
             // E_Data
@@ -116,7 +111,6 @@
             // 
             this.btnUniqueText.Label = "Loc Data";
             this.btnUniqueText.Name = "btnUniqueText";
-            this.btnUniqueText.ShowImage = true;
             this.btnUniqueText.Click += new Microsoft.Office.Tools.Ribbon.RibbonControlEventHandler(this.btnUniqueText_Click);
             // 
             // E_Change
@@ -129,7 +123,6 @@
             // 
             this.btnNumberToText.Label = "Ghi chữ VNĐ";
             this.btnNumberToText.Name = "btnNumberToText";
-            this.btnNumberToText.ShowImage = true;
             this.btnNumberToText.Click += new Microsoft.Office.Tools.Ribbon.RibbonControlEventHandler(this.btnNumberToText_Click);
             // 
             // ACaculater
@@ -142,7 +135,6 @@
             // 
             this.btnSumAuto.Label = "SUM";
             this.btnSumAuto.Name = "btnSumAuto";
-            this.btnSumAuto.ShowImage = true;
             this.btnSumAuto.Click += new Microsoft.Office.Tools.Ribbon.RibbonControlEventHandler(this.btnSumAuto_Click);
             // 
             // E_Range
@@ -155,7 +147,6 @@
             // 
             this.btngandatalinhhoat.Label = "Gán đơn giá";
             this.btngandatalinhhoat.Name = "btngandatalinhhoat";
-            this.btngandatalinhhoat.ShowImage = true;
             this.btngandatalinhhoat.Click += new Microsoft.Office.Tools.Ribbon.RibbonControlEventHandler(this.btngandatalinhhoat_Click);
             // 
             // E_Skill
