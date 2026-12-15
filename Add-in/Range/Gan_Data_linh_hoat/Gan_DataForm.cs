@@ -120,6 +120,7 @@ namespace ExcelTool2016.range
                 ReadOnly = true,
                 AutoSizeMode = DataGridViewAutoSizeColumnMode.Fill,
                 FillWeight = 17
+
             });
 
             dgvData.Columns.Add(new DataGridViewTextBoxColumn
@@ -199,7 +200,20 @@ namespace ExcelTool2016.range
                 );
                 ApplyRowVisual(dgvData.Rows[rowIdx], false);
             }
+            // ── ĐẶT ĐOẠN NÀY NGAY SAU VÒNG LẶP foreach TRÊN ──
+            dgvData.AutoResizeColumns(DataGridViewAutoSizeColumnsMode.AllCells);
 
+            foreach (string colName in new[] { "colName", "colInner" })
+            {
+                var col = dgvData.Columns[colName];
+                if (col != null)
+                {
+                    int fittedWidth = col.Width + 12;
+                    col.AutoSizeMode = DataGridViewAutoSizeColumnMode.None;
+                    col.MinimumWidth = 45;
+                    col.Width = Math.Min(fittedWidth, 240);
+                }
+            }
             // ── Nút bấm ──
             var btnAssignSelected = MakeFlatButton("GÁN Ô ĐANG CHỌN", 195, C_Teal, C_White, C_TealHover);
             btnAssignSelected.Location = new Point(margin, 525);
@@ -619,6 +633,24 @@ namespace ExcelTool2016.range
             btn.MouseEnter += (s, e) => btn.BackColor = hover;
             btn.MouseLeave += (s, e) => btn.BackColor = bg;
             return btn;
+        }
+
+        private void InitializeComponent()
+        {
+            this.SuspendLayout();
+            // 
+            // Gan_DataForm
+            // 
+            this.ClientSize = new System.Drawing.Size(284, 261);
+            this.Name = "Gan_DataForm";
+            this.Load += new System.EventHandler(this.Gan_DataForm_Load);
+            this.ResumeLayout(false);
+
+        }
+
+        private void Gan_DataForm_Load(object sender, EventArgs e)
+        {
+
         }
     }
 }
