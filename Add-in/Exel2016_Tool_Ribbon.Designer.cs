@@ -37,6 +37,7 @@
             this.ACaculater = this.Factory.CreateRibbonGroup();
             this.btnSumAuto = this.Factory.CreateRibbonButton();
             this.E_Range = this.Factory.CreateRibbonGroup();
+            this.btngandatalinhhoat = this.Factory.CreateRibbonButton();
             this.E_Skill = this.Factory.CreateRibbonGroup();
             this.E_Auto = this.Factory.CreateRibbonGroup();
             this.tab1.SuspendLayout();
@@ -44,6 +45,7 @@
             this.E_Data.SuspendLayout();
             this.E_Change.SuspendLayout();
             this.ACaculater.SuspendLayout();
+            this.E_Range.SuspendLayout();
             this.SuspendLayout();
             // 
             // tab1
@@ -145,8 +147,16 @@
             // 
             // E_Range
             // 
+            this.E_Range.Items.Add(this.btngandatalinhhoat);
             this.E_Range.Label = "Range";
             this.E_Range.Name = "E_Range";
+            // 
+            // btngandatalinhhoat
+            // 
+            this.btngandatalinhhoat.Label = "Gán đơn giá";
+            this.btngandatalinhhoat.Name = "btngandatalinhhoat";
+            this.btngandatalinhhoat.ShowImage = true;
+            this.btngandatalinhhoat.Click += new Microsoft.Office.Tools.Ribbon.RibbonControlEventHandler(this.btngandatalinhhoat_Click);
             // 
             // E_Skill
             // 
@@ -174,6 +184,8 @@
             this.E_Change.PerformLayout();
             this.ACaculater.ResumeLayout(false);
             this.ACaculater.PerformLayout();
+            this.E_Range.ResumeLayout(false);
+            this.E_Range.PerformLayout();
             this.ResumeLayout(false);
 
         }
@@ -196,6 +208,7 @@
         internal Microsoft.Office.Tools.Ribbon.RibbonGroup E_Change;
         internal Microsoft.Office.Tools.Ribbon.RibbonButton btnNumberToText;
         internal Microsoft.Office.Tools.Ribbon.RibbonButton btnSumAuto;
+        internal Microsoft.Office.Tools.Ribbon.RibbonButton btngandatalinhhoat;
     }
 }
 

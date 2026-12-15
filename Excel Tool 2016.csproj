@@ -194,7 +194,10 @@
     <Compile Include="Add-in\Change\NumberToWords\NumberToTextCommand.cs" />
     <Compile Include="Add-in\Change\NumberToWords\NumberToWords.cs" />
     <Compile Include="Add-in\Data\Loc_chu.cs" />
-    <Compile Include="Add-in\Range\Range_button.cs" />
+    <Compile Include="Add-in\Range\Gan_Data_linh_hoat\Gan_DataForm.cs">
+      <SubType>Form</SubType>
+    </Compile>
+    <Compile Include="Add-in\Range\Gan_Data_linh_hoat\Gan_Data_linh_Hoat.cs" />
     <Compile Include="Add-in\Skill\Skill_ribbon.cs" />
     <Compile Include="Add-in\Exel2016_Tool_Ribbon.cs">
       <SubType>Component</SubType>
@@ -232,6 +235,12 @@
     <Compile Include="Properties\AssemblyInfo.cs">
       <SubType>Code</SubType>
     </Compile>
+    <EmbeddedResource Include="Add-in\Range\Gan_Data_linh_hoat\Gan_DataForm.resx">
+      <DependentUpon>Gan_DataForm.cs</DependentUpon>
+    </EmbeddedResource>
+    <EmbeddedResource Include="Add-in\Range\Gan_Data_linh_hoat\Gan_Data_linh_Hoat.resx">
+      <DependentUpon>Gan_Data_linh_Hoat.cs</DependentUpon>
+    </EmbeddedResource>
     <EmbeddedResource Include="Properties\Resources.resx">
       <Generator>ResXFileResourceGenerator</Generator>
       <LastGenOutput>Resources.Designer.cs</LastGenOutput>

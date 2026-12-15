@@ -1,0 +1,578 @@
+﻿using System;
+using System.Collections.Generic;
+using System.Drawing;
+using System.Linq;
+using System.Runtime.InteropServices;
+using System.Threading;
+using System.Windows.Forms;
+using Excel = Microsoft.Office.Interop.Excel;
+
+namespace ExcelTool2016.range
+{
+    internal sealed class Gan_DataForm : Form
+    {
+        // ── Palette ──
+        private static readonly Color C_Primary = Color.FromArgb(37, 99, 235);
+        private static readonly Color C_PrimaryHover = Color.FromArgb(29, 78, 216);
+        private static readonly Color C_SecondaryBg = Color.FromArgb(243, 244, 246);
+        private static readonly Color C_SecondaryBgHv = Color.FromArgb(229, 231, 235);
+        private static readonly Color C_SecondaryFg = Color.FromArgb(55, 65, 81);
+        private static readonly Color C_Text = Color.FromArgb(31, 41, 55);
+        private static readonly Color C_TextMuted = Color.FromArgb(107, 114, 128);
+        private static readonly Color C_FormBg = Color.FromArgb(249, 250, 251);
+        private static readonly Color C_White = Color.White;
+        private static readonly Color C_ResultBg = Color.FromArgb(239, 246, 255);
+        private static readonly Color C_ModifiedBg = Color.FromArgb(220, 252, 231);
+        private static readonly Color C_UnmodifiedBg = Color.FromArgb(243, 244, 246);
+
+        private readonly Excel.Application app;
+        private readonly List<Gan_Data> items;
+        private bool isUpdating = false;
+
+        // UI Controls
+        private DataGridView dgvData;
+        private Label lblStatus;
+
+        public Gan_DataForm(Excel.Application app, List<Gan_Data> items)
+        {
+            this.app = app;
+            this.items = items;
+
+            Text = "Gán Giá Trị / Công Thức";
+            StartPosition = FormStartPosition.CenterScreen;
+            FormBorderStyle = FormBorderStyle.Sizable;
+            MaximizeBox = false;
+            MinimizeBox = false;
+            ClientSize = new Size(980, 620);
+            Font = new Font("Segoe UI", 9.75F);
+            BackColor = C_FormBg;
+            TopMost = true;
+            AutoScaleMode = AutoScaleMode.Font;
+
+            int margin = 20;
+            int contentWidth = 940;
+
+            // ── Header ──
+            var lblTitle = new Label
+            {
+                Text = "Chuẩn bị dữ liệu gán",
+                Font = new Font("Segoe UI", 14F, FontStyle.Bold),
+                ForeColor = C_Text,
+                AutoSize = true,
+                Location = new Point(margin, 15)
+            };
+
+            var lblHint = new Label
+            {
+                Text = "Hướng dẫn: Các dòng chưa sửa hiển thị công thức/giá trị gốc đang có. Dòng nào Pick/Sửa sẽ thay thế vào 'Giá trị gốc' (nền xanh) và ghi đè lên Excel.",
+                Font = new Font("Segoe UI", 8.5F, FontStyle.Italic),
+                ForeColor = C_TextMuted,
+                AutoSize = true,
+                Location = new Point(margin, 45)
+            };
+
+            // ── DataGridView ──
+            dgvData = new DataGridView
+            {
+                Location = new Point(margin, 75),
+                Size = new Size(contentWidth, 430),
+                Anchor = AnchorStyles.Top | AnchorStyles.Bottom | AnchorStyles.Left | AnchorStyles.Right,
+                AllowUserToAddRows = false,
+                AllowUserToDeleteRows = false,
+                SelectionMode = DataGridViewSelectionMode.CellSelect,
+                MultiSelect = false,
+                AutoSizeColumnsMode = DataGridViewAutoSizeColumnsMode.Fill,
+                BackgroundColor = C_White,
+                BorderStyle = BorderStyle.FixedSingle,
+                RowHeadersVisible = false,
+                EditMode = DataGridViewEditMode.EditOnEnter
+            };
+
+            dgvData.CellContentClick += DgvData_CellContentClick;
+            dgvData.CurrentCellDirtyStateChanged += DgvData_CurrentCellDirtyStateChanged;
+            dgvData.CellValueChanged += DgvData_CellValueChanged;
+            // In đậm chữ cho phần Header của bảng
+            // Đổi màu header sang xanh navy đậm + chữ trắng in đậm
+            dgvData.EnableHeadersVisualStyles = false;
+            dgvData.ColumnHeadersDefaultCellStyle.BackColor = Color.FromArgb(30, 58, 138);
+            dgvData.ColumnHeadersDefaultCellStyle.ForeColor = Color.White;
+            dgvData.ColumnHeadersDefaultCellStyle.SelectionBackColor = Color.FromArgb(30, 58, 138);
+            dgvData.ColumnHeadersDefaultCellStyle.SelectionForeColor = Color.White;
+            dgvData.ColumnHeadersDefaultCellStyle.Font = new Font("Segoe UI", 9.75F, FontStyle.Bold);
+            dgvData.ColumnHeadersDefaultCellStyle.Alignment = DataGridViewContentAlignment.MiddleLeft;
+            dgvData.ColumnHeadersBorderStyle = DataGridViewHeaderBorderStyle.Single;
+            dgvData.ColumnHeadersHeightSizeMode = DataGridViewColumnHeadersHeightSizeMode.EnableResizing;
+            dgvData.ColumnHeadersHeight = 38;
+
+            // Khởi tạo cột: cố định chiều ngang cho 'Lấy GT' và 'Gán vị trí (CT)', giãn cho các cột còn lại
+            var colName = new DataGridViewTextBoxColumn
+            {
+                Name = "colName",
+                HeaderText = "Tên",
+                ReadOnly = true,
+                AutoSizeMode = DataGridViewAutoSizeColumnMode.Fill,
+                FillWeight = 20
+            };
+
+            var colSource = new DataGridViewTextBoxColumn
+            {
+                Name = "colSource",
+                HeaderText = "Giá trị gốc (Bị thay thế khi gán)",
+                ReadOnly = true,
+                AutoSizeMode = DataGridViewAutoSizeColumnMode.Fill,
+                FillWeight = 16
+            };
+
+            var colPick = new DataGridViewButtonColumn
+            {
+                Name = "colPick",
+                HeaderText = "Lấy GT",
+                Text = "Pick",
+                UseColumnTextForButtonValue = true,
+                AutoSizeMode = DataGridViewAutoSizeColumnMode.None,
+                Width = 60,
+                Resizable = DataGridViewTriState.False
+            };
+
+            var colAssign = new DataGridViewTextBoxColumn
+            {
+                Name = "colAssign",
+                HeaderText = "Giá trị sẽ gán (Nội dung/CT - Sửa được)",
+                ReadOnly = false,
+                AutoSizeMode = DataGridViewAutoSizeColumnMode.Fill,
+                FillWeight = 24
+            };
+
+            var colUseFormula = new DataGridViewCheckBoxColumn
+            {
+                Name = "colUseFormula",
+                HeaderText = "Gán vị trí (CT)",
+                ReadOnly = false,
+                AutoSizeMode = DataGridViewAutoSizeColumnMode.None,
+                Width = 55,
+                Resizable = DataGridViewTriState.False,
+                DefaultCellStyle = new DataGridViewCellStyle
+                {
+                    Alignment = DataGridViewContentAlignment.MiddleCenter
+                }
+            };
+
+            var colResult = new DataGridViewTextBoxColumn
+            {
+                Name = "colResult",
+                HeaderText = "Kết quả hiển thị (Không sửa)",
+                ReadOnly = true,
+                AutoSizeMode = DataGridViewAutoSizeColumnMode.Fill,
+                FillWeight = 26
+            };
+
+            dgvData.Columns.AddRange(new DataGridViewColumn[]
+            {
+    colName, colSource, colPick, colAssign, colUseFormula, colResult
+            });
+
+            // Khởi tạo ban đầu: hiển thị công thức gốc ở colAssign và kết quả gốc ở colResult
+            foreach (var item in items)
+            {
+                string initialResult = item.SourceValue?.ToString() ?? "";
+                int rowIdx = dgvData.Rows.Add(
+                    item.Name,
+                    item.SourceValue,
+                    "Pick",
+                    item.AssignContent,
+                    item.UseFormula,
+                    initialResult
+                );
+                ApplyRowVisual(dgvData.Rows[rowIdx], false);
+            }
+
+            // ── Nút bấm ──
+            var btnAssignSelected = MakeFlatButton("GÁN DÒNG ĐANG CHỌN", 190, C_SecondaryBg, C_SecondaryFg, C_SecondaryBgHv);
+            btnAssignSelected.Location = new Point(margin, 525);
+            btnAssignSelected.Anchor = AnchorStyles.Bottom | AnchorStyles.Left;
+            btnAssignSelected.Click += BtnAssignSelected_Click;
+
+            var btnAssignAll = MakeFlatButton("GÁN TẤT CẢ (DÒNG ĐÃ PICK/SỬA)", 240, C_Primary, C_White, C_PrimaryHover);
+            btnAssignAll.Location = new Point(margin + 200, 525);
+            btnAssignAll.Anchor = AnchorStyles.Bottom | AnchorStyles.Left;
+            btnAssignAll.Click += BtnAssignAll_Click;
+
+            var btnClose = MakeFlatButton("Đóng", 100, C_SecondaryBg, C_SecondaryFg, C_SecondaryBgHv);
+            btnClose.Location = new Point(860, 525);
+            btnClose.Anchor = AnchorStyles.Bottom | AnchorStyles.Right;
+            btnClose.Click += (s, e) => this.Close();
+
+            // ── Status bar ──
+            lblStatus = new Label
+            {
+                Location = new Point(margin, 570),
+                Anchor = AnchorStyles.Bottom | AnchorStyles.Left,
+                AutoSize = true,
+                ForeColor = C_TextMuted,
+                Font = new Font("Segoe UI", 8.5F),
+                Text = "Chưa có dòng nào được Pick/Sửa."
+            };
+
+            Controls.AddRange(new Control[]
+            {
+                lblTitle, lblHint, dgvData, btnAssignSelected, btnAssignAll, btnClose, lblStatus
+            });
+        }
+
+        private void ApplyRowVisual(DataGridViewRow row, bool isModified)
+        {
+            Color bg = isModified ? C_ModifiedBg : C_UnmodifiedBg;
+            row.DefaultCellStyle.BackColor = bg;
+
+            if (isModified)
+            {
+                row.Cells["colSource"].Style.BackColor = C_ModifiedBg;
+                row.Cells["colSource"].Style.ForeColor = Color.FromArgb(21, 128, 61);
+                row.Cells["colSource"].Style.Font = new Font("Segoe UI", 9.75F, FontStyle.Bold);
+
+                row.Cells["colResult"].Style.BackColor = C_ResultBg;
+                row.Cells["colResult"].Style.ForeColor = C_Primary;
+                row.Cells["colResult"].Style.Font = new Font("Segoe UI", 9.75F, FontStyle.Bold);
+            }
+            else
+            {
+                row.Cells["colSource"].Style.BackColor = C_UnmodifiedBg;
+                row.Cells["colSource"].Style.ForeColor = C_Text;
+                row.Cells["colSource"].Style.Font = new Font("Segoe UI", 9.75F, FontStyle.Regular);
+
+                row.Cells["colResult"].Style.BackColor = C_ResultBg;
+                row.Cells["colResult"].Style.ForeColor = C_TextMuted;
+                row.Cells["colResult"].Style.Font = new Font("Segoe UI", 9.75F, FontStyle.Regular);
+            }
+        }
+
+        private string EvaluateExcelResult(string content, Gan_Data item)
+        {
+            if (string.IsNullOrWhiteSpace(content)) return "";
+            string trimmed = content.Trim();
+
+            if (!trimmed.StartsWith("="))
+            {
+                return content;
+            }
+
+            if (!string.IsNullOrEmpty(item.LastPickedAddress) &&
+                trimmed.Equals(item.LastPickedAddress, StringComparison.OrdinalIgnoreCase))
+            {
+                return Gan_Data_linh_HoatCommand.ConvertExcelError(item.LastPickedValue)?.ToString() ?? "";
+            }
+
+            if (!string.IsNullOrEmpty(item.SourceFormula) &&
+                trimmed.Equals(item.SourceFormula, StringComparison.OrdinalIgnoreCase))
+            {
+                return Gan_Data_linh_HoatCommand.ConvertExcelError(item.SourceValue)?.ToString() ?? "";
+            }
+
+            try
+            {
+                Excel.Worksheet activeWs = app.ActiveSheet as Excel.Worksheet;
+                object eval = activeWs != null ? activeWs.Evaluate(trimmed) : app.Evaluate(trimmed);
+
+                if (eval is Excel.Range rng)
+                {
+                    object val = rng.Value2;
+                    System.Runtime.InteropServices.Marshal.ReleaseComObject(rng);
+                    eval = val;
+                }
+                else if (eval != null && System.Runtime.InteropServices.Marshal.IsComObject(eval))
+                {
+                    System.Runtime.InteropServices.Marshal.ReleaseComObject(eval);
+                    return "#VALUE!";
+                }
+
+                object converted = Gan_Data_linh_HoatCommand.ConvertExcelError(eval);
+                return converted?.ToString() ?? "";
+            }
+            catch
+            {
+                return "#VALUE!";
+            }
+        }
+
+        private void UpdateRowContent(int rowIndex, bool markModified, bool forceFromCheckbox = false)
+        {
+            if (rowIndex < 0 || rowIndex >= dgvData.Rows.Count) return;
+
+            isUpdating = true;
+            try
+            {
+                var item = items[rowIndex];
+                bool useFormula = Convert.ToBoolean(dgvData.Rows[rowIndex].Cells["colUseFormula"].Value ?? false);
+                item.UseFormula = useFormula;
+
+                if (markModified)
+                {
+                    item.IsModified = true;
+                }
+
+                // Luôn giữ nguyên giá trị gốc ở cột colSource như bản cũ
+                dgvData.Rows[rowIndex].Cells["colSource"].Value = item.SourceValue;
+
+                if (!item.IsModified)
+                {
+                    dgvData.Rows[rowIndex].Cells["colAssign"].Value = !string.IsNullOrEmpty(item.SourceFormula)
+                        ? (object)item.SourceFormula
+                        : item.SourceValue;
+                    dgvData.Rows[rowIndex].Cells["colResult"].Value = item.SourceValue?.ToString() ?? "";
+                    ApplyRowVisual(dgvData.Rows[rowIndex], false);
+                    return;
+                }
+
+                if (forceFromCheckbox)
+                {
+                    if (useFormula)
+                    {
+                        string addr = !string.IsNullOrEmpty(item.LastPickedAddress)
+                            ? item.LastPickedAddress
+                            : (!string.IsNullOrEmpty(item.SourceFormula) ? item.SourceFormula : item.SourceAddress);
+                        item.AssignContent = addr;
+                    }
+                    else
+                    {
+                        item.AssignContent = !string.IsNullOrEmpty(item.LastPickedAddress)
+                            ? (object)item.LastPickedValue
+                            : item.SourceValue;
+                    }
+                    dgvData.Rows[rowIndex].Cells["colAssign"].Value = item.AssignContent;
+                }
+                else
+                {
+                    item.AssignContent = dgvData.Rows[rowIndex].Cells["colAssign"].Value;
+                }
+
+                string contentStr = item.AssignContent?.ToString() ?? "";
+                string resultStr = EvaluateExcelResult(contentStr, item);
+
+                dgvData.Rows[rowIndex].Cells["colResult"].Value = resultStr;
+                ApplyRowVisual(dgvData.Rows[rowIndex], true);
+            }
+            finally
+            {
+                isUpdating = false;
+                UpdateStatusSummary();
+            }
+        }
+
+        private void UpdateStatusSummary()
+        {
+            int modifiedCount = items.Count(x => x.IsModified);
+            lblStatus.Text = modifiedCount > 0
+                ? $"Đã chọn sửa {modifiedCount}/{items.Count} dòng. Dòng chưa Pick/Sửa sẽ giữ nguyên và được bỏ qua."
+                : "Chưa có dòng nào được Pick/Sửa. Hãy bấm 'Pick' hoặc sửa tay trước khi gán.";
+            lblStatus.ForeColor = modifiedCount > 0 ? C_Primary : C_TextMuted;
+        }
+
+        private void DgvData_CurrentCellDirtyStateChanged(object sender, EventArgs e)
+        {
+            if (dgvData.IsCurrentCellDirty && dgvData.CurrentCell is DataGridViewCheckBoxCell)
+            {
+                dgvData.CommitEdit(DataGridViewDataErrorContexts.Commit);
+            }
+        }
+
+        private void DgvData_CellValueChanged(object sender, DataGridViewCellEventArgs e)
+        {
+            if (isUpdating || e.RowIndex < 0) return;
+
+            string colName = dgvData.Columns[e.ColumnIndex].Name;
+            if (colName == "colUseFormula")
+            {
+                items[e.RowIndex].ManualEdit = false;
+                UpdateRowContent(e.RowIndex, true, forceFromCheckbox: true);
+            }
+            else if (colName == "colAssign")
+            {
+                items[e.RowIndex].ManualEdit = true;
+                UpdateRowContent(e.RowIndex, true, forceFromCheckbox: false);
+            }
+        }
+
+        private void DgvData_CellContentClick(object sender, DataGridViewCellEventArgs e)
+        {
+            if (e.RowIndex < 0) return;
+
+            if (e.ColumnIndex == dgvData.Columns["colPick"].Index)
+            {
+                PickValueFromExcel(e.RowIndex);
+            }
+        }
+
+        private void PickValueFromExcel(int rowIndex)
+        {
+            try
+            {
+                this.TopMost = false;
+                this.Hide();
+                Thread.Sleep(150);
+
+                Excel.Range activeCell = app.ActiveCell;
+                if (activeCell != null)
+                {
+                    object val = Gan_Data_linh_HoatCommand.ConvertExcelError(activeCell.Value2);
+                    string wsName = activeCell.Worksheet.Name.Replace("'", "''");
+                    string addr = "='" + wsName + "'!" + activeCell.Address[true, true, Excel.XlReferenceStyle.xlA1, false, Type.Missing];
+
+                    items[rowIndex].LastPickedValue = val;
+                    items[rowIndex].LastPickedAddress = addr;
+                    items[rowIndex].ManualEdit = false;
+
+                    UpdateRowContent(rowIndex, true, forceFromCheckbox: true);
+
+                    lblStatus.Text = $"Đã Pick ô {activeCell.Address.Replace("$", "")} cho dòng {rowIndex + 1}.";
+                    lblStatus.ForeColor = C_Primary;
+                }
+            }
+            catch { }
+            finally
+            {
+                this.Show();
+                this.TopMost = true;
+                this.Activate();
+            }
+        }
+
+        private void BtnAssignSelected_Click(object sender, EventArgs e)
+        {
+            if (dgvData.CurrentRow == null)
+            {
+                lblStatus.Text = "Vui lòng chọn một dòng trên bảng!";
+                lblStatus.ForeColor = Color.Red;
+                return;
+            }
+
+            int rowIndex = dgvData.CurrentRow.Index;
+            if (!items[rowIndex].IsModified)
+            {
+                lblStatus.Text = "Dòng này chưa được Pick hoặc sửa. Không được phép gán!";
+                lblStatus.ForeColor = Color.Red;
+                return;
+            }
+
+            var item = items[rowIndex];
+            object assignContent = dgvData.Rows[rowIndex].Cells["colAssign"].Value;
+            string resultStr = dgvData.Rows[rowIndex].Cells["colResult"].Value?.ToString() ?? "";
+
+            WriteToSourceCell(item, assignContent);
+
+            string strAssign = assignContent?.ToString() ?? "";
+            item.SourceValue = resultStr;
+            item.SourceFormula = strAssign.TrimStart().StartsWith("=") ? strAssign : null;
+            item.IsModified = false;
+            item.LastPickedAddress = null;
+            item.ManualEdit = false;
+
+            ApplyRowVisual(dgvData.Rows[rowIndex], false);
+
+            lblStatus.Text = $"Đã thay thế ô gốc dòng {rowIndex + 1} ({item.Name}) bằng kết quả: {resultStr}";
+            lblStatus.ForeColor = C_Primary;
+        }
+
+        private void BtnAssignAll_Click(object sender, EventArgs e)
+        {
+            var modifiedIndices = new List<int>();
+            for (int i = 0; i < items.Count; i++)
+            {
+                if (items[i].IsModified)
+                {
+                    modifiedIndices.Add(i);
+                }
+            }
+
+            if (modifiedIndices.Count == 0)
+            {
+                lblStatus.Text = "Không có dòng nào được Pick/Sửa. Hãy Pick ít nhất 1 dòng trước khi gán!";
+                lblStatus.ForeColor = Color.Red;
+                return;
+            }
+
+            int assignedCount = 0;
+            bool oldScreenUpdating = app.ScreenUpdating;
+
+            try
+            {
+                app.ScreenUpdating = false;
+
+                foreach (int rowIdx in modifiedIndices)
+                {
+                    var item = items[rowIdx];
+                    object assignContent = dgvData.Rows[rowIdx].Cells["colAssign"].Value;
+                    string resultStr = dgvData.Rows[rowIdx].Cells["colResult"].Value?.ToString() ?? "";
+
+                    WriteToSourceCell(item, assignContent);
+
+                    string strAssign = assignContent?.ToString() ?? "";
+                    item.SourceValue = resultStr;
+                    item.SourceFormula = strAssign.TrimStart().StartsWith("=") ? strAssign : null;
+                    item.IsModified = false;
+                    item.LastPickedAddress = null;
+                    item.ManualEdit = false;
+
+                    ApplyRowVisual(dgvData.Rows[rowIdx], false);
+                    assignedCount++;
+                }
+
+                lblStatus.Text = $"Đã thay thế thành công {assignedCount} ô Giá trị gốc trên Excel (giữ nguyên {items.Count - assignedCount} dòng chưa sửa).";
+                lblStatus.ForeColor = C_Primary;
+            }
+            catch (Exception ex)
+            {
+                lblStatus.Text = "Lỗi khi gán: " + ex.Message;
+                lblStatus.ForeColor = Color.Red;
+            }
+            finally
+            {
+                app.ScreenUpdating = oldScreenUpdating;
+            }
+        }
+
+        private void WriteToSourceCell(Gan_Data item, object assignContent)
+        {
+            if (string.IsNullOrEmpty(item.SourceAddress)) return;
+
+            bool oldScreenUpdating = app.ScreenUpdating;
+            try
+            {
+                app.ScreenUpdating = false;
+                Excel.Range targetCell = app.Range[item.SourceAddress];
+                string strVal = assignContent?.ToString() ?? "";
+
+                if (strVal.TrimStart().StartsWith("="))
+                {
+                    targetCell.Formula = strVal;
+                }
+                else
+                {
+                    targetCell.Value2 = assignContent;
+                }
+            }
+            finally
+            {
+                app.ScreenUpdating = oldScreenUpdating;
+            }
+        }
+
+        private static Button MakeFlatButton(string text, int width, Color bg, Color fg, Color hover)
+        {
+            var btn = new Button
+            {
+                Text = text,
+                Width = width,
+                Height = 34,
+                FlatStyle = FlatStyle.Flat,
+                BackColor = bg,
+                ForeColor = fg,
+                Font = new Font("Segoe UI", 9.5F, FontStyle.Bold),
+                Cursor = Cursors.Hand
+            };
+            btn.FlatAppearance.BorderSize = 0;
+            btn.MouseEnter += (s, e) => btn.BackColor = hover;
+            btn.MouseLeave += (s, e) => btn.BackColor = bg;
+            return btn;
+        }
+    }
+}
