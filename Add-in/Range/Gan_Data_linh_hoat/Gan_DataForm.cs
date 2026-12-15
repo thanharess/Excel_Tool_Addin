@@ -94,6 +94,7 @@ namespace ExcelTool2016.range
             // In đậm chữ cho phần Header của bảng
             // Đổi màu header sang xanh navy đậm + chữ trắng in đậm
             dgvData.EnableHeadersVisualStyles = false;
+
             dgvData.ColumnHeadersDefaultCellStyle.BackColor = Color.FromArgb(30, 58, 138);
             dgvData.ColumnHeadersDefaultCellStyle.ForeColor = Color.White;
             dgvData.ColumnHeadersDefaultCellStyle.SelectionBackColor = Color.FromArgb(30, 58, 138);
@@ -187,18 +188,28 @@ namespace ExcelTool2016.range
             }
 
             // ── Nút bấm ──
-            var btnAssignSelected = MakeFlatButton("GÁN DÒNG ĐANG CHỌN", 190, C_SecondaryBg, C_SecondaryFg, C_SecondaryBgHv);
+            // ── Màu nút bấm (dễ phân biệt theo mức độ thao tác) ──
+            Color tealBg = Color.FromArgb(15, 118, 110);
+            Color tealHover = Color.FromArgb(17, 94, 89);
+
+            Color blueBg = Color.FromArgb(37, 99, 235);
+            Color blueHover = Color.FromArgb(29, 78, 216);
+
+            Color closeBg = Color.FromArgb(220, 38, 38);
+            Color closeHover = Color.FromArgb(185, 28, 28);
+
+            var btnAssignSelected = MakeFlatButton("GÁN Ô ĐANG CHỌN", 195, tealBg, C_White, tealHover);
             btnAssignSelected.Location = new Point(margin, 525);
             btnAssignSelected.Anchor = AnchorStyles.Bottom | AnchorStyles.Left;
             btnAssignSelected.Click += BtnAssignSelected_Click;
 
-            var btnAssignAll = MakeFlatButton("GÁN TẤT CẢ (DÒNG ĐÃ PICK/SỬA)", 240, C_Primary, C_White, C_PrimaryHover);
-            btnAssignAll.Location = new Point(margin + 200, 525);
+            var btnAssignAll = MakeFlatButton("GÁN TẤT CẢ (DÒNG ĐÃ PICK/SỬA)", 250, blueBg, C_White, blueHover);
+            btnAssignAll.Location = new Point(margin + 205, 525);
             btnAssignAll.Anchor = AnchorStyles.Bottom | AnchorStyles.Left;
             btnAssignAll.Click += BtnAssignAll_Click;
 
-            var btnClose = MakeFlatButton("Đóng", 100, C_SecondaryBg, C_SecondaryFg, C_SecondaryBgHv);
-            btnClose.Location = new Point(860, 525);
+            var btnClose = MakeFlatButton("Đóng", 100, closeBg, C_White, closeHover);
+            btnClose.Location = new Point(840, 525);
             btnClose.Anchor = AnchorStyles.Bottom | AnchorStyles.Right;
             btnClose.Click += (s, e) => this.Close();
 
