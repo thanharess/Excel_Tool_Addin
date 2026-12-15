@@ -39,7 +39,9 @@ namespace ExcelTool2016.range
         // UI Controls
         private DataGridView dgvData;
         private Label lblStatus;
-
+        // Trong phần khai báo UI Controls của Gan_DataForm:
+        private Button btnRescan;
+        private Button btnClose;
         public Gan_DataForm(Excel.Application app, List<Gan_Data> items)
         {
             this.app = app;
@@ -226,7 +228,12 @@ namespace ExcelTool2016.range
             btnAssignAll.Anchor = AnchorStyles.Bottom | AnchorStyles.Left;
             btnAssignAll.Click += BtnAssignAll_Click;
 
-            var btnClose = MakeFlatButton("ĐÓNG", 100, C_Danger, C_White, C_DangerHover);
+            btnRescan = MakeFlatButton("QUÉT CHỌN LẠI", 155, C_SecondaryBg, C_SecondaryFg, C_SecondaryBgHv);
+            btnRescan.Location = new Point(775, 525);
+            btnRescan.Anchor = AnchorStyles.Bottom | AnchorStyles.Right;
+            btnRescan.Click += BtnRescan_Click;
+
+            btnClose = MakeFlatButton("ĐÓNG", 100, C_Danger, C_White, C_DangerHover);
             btnClose.Location = new Point(940, 525);
             btnClose.Anchor = AnchorStyles.Bottom | AnchorStyles.Right;
             btnClose.Click += (s, e) => this.Close();
@@ -244,7 +251,7 @@ namespace ExcelTool2016.range
 
             Controls.AddRange(new Control[]
             {
-                lblTitle, lblHint, dgvData, btnAssignSelected, btnAssignAll, btnClose, lblStatus
+                lblTitle, lblHint, dgvData, btnAssignSelected, btnAssignAll, btnRescan, btnClose, lblStatus
             });
         }
 
@@ -334,9 +341,14 @@ namespace ExcelTool2016.range
 
                 if (eval is Excel.Range rng)
                 {
-                    object val = rng.Value2;
-                    Marshal.ReleaseComObject(rng);
-                    eval = val;
+                    try
+                    {
+                        eval = rng.Value2;
+                    }
+                    finally
+                    {
+                        Marshal.ReleaseComObject(rng);
+                    }
                 }
                 else if (eval != null && Marshal.IsComObject(eval))
                 {
@@ -411,10 +423,15 @@ namespace ExcelTool2016.range
                 string rawResult = EvaluateExcelResult(contentStr, item);
                 string resultStr = FormatEvaluatedOutput(rawResult);
 
-                // Nếu muốn 'Giá trị gốc cần thay thế' đổi sang kết quả mới khi sửa thì bật dòng dưới;
-                // còn nếu muốn giữ nguyên giá trị gốc ban đầu để đối chiếu thì giữ nguyên dòng origFormatted
+                // Cập nhật cột Giá trị gốc cần thay thế theo kết quả mới khi dòng đã sửa
+                dgvData.Rows[rowIndex].Cells["colSource"].Value = resultStr;
                 dgvData.Rows[rowIndex].Cells["colResult"].Value = resultStr;
                 ApplyRowVisual(dgvData.Rows[rowIndex], true);
+
+                // Nếu muốn 'Giá trị gốc cần thay thế' đổi sang kết quả mới khi sửa thì bật dòng dưới;
+                // còn nếu muốn giữ nguyên giá trị gốc ban đầu để đối chiếu thì giữ nguyên dòng origFormatted
+              //  dgvData.Rows[rowIndex].Cells["colResult"].Value = resultStr;
+               // ApplyRowVisual(dgvData.Rows[rowIndex], true);
             }
             finally
             {
@@ -696,6 +713,160 @@ namespace ExcelTool2016.range
             btn.MouseEnter += (s, e) => btn.BackColor = hover;
             btn.MouseLeave += (s, e) => btn.BackColor = bg;
             return btn;
+        }
+        private void BtnRescan_Click(object sender, EventArgs e)
+        {
+            try
+            {
+                this.TopMost = false;
+                this.Hide();
+                Thread.Sleep(150);
+
+                Excel.Range selection = app.Selection as Excel.Range;
+                if (selection == null || selection.Columns.Count < 2)
+                {
+                    MessageBox.Show(
+                        "Vui lòng bôi đen vùng dữ liệu (ít nhất 2 cột) trên Excel trước khi quét lại!",
+                        "Thông báo",
+                        MessageBoxButtons.OK,
+                        MessageBoxIcon.Warning);
+                    return;
+                }
+
+                var newItems = ScanSelectionToItems(selection);
+                if (newItems.Count == 0)
+                {
+                    MessageBox.Show(
+                        "Không tìm thấy dữ liệu hợp lệ trong vùng vừa chọn.",
+                        "Thông báo",
+                        MessageBoxButtons.OK,
+                        MessageBoxIcon.Information);
+                    return;
+                }
+
+                items.Clear();
+                items.AddRange(newItems);
+                ReloadGridData();
+
+                lblStatus.Text = $"Đã quét lại thành công {items.Count} dòng từ vùng chọn mới.";
+                lblStatus.ForeColor = C_Primary;
+            }
+            catch (Exception ex)
+            {
+                MessageBox.Show("Lỗi khi quét lại dữ liệu: " + ex.Message, "Lỗi", MessageBoxButtons.OK, MessageBoxIcon.Error);
+            }
+            finally
+            {
+                this.Show();
+                this.TopMost = true;
+                this.Activate();
+            }
+        }
+
+        private List<Gan_Data> ScanSelectionToItems(Excel.Range selection)
+        {
+            var result = new List<Gan_Data>();
+            object[,] values = selection.Value2 as object[,];
+            if (values == null) return result;
+
+            int rows = values.GetLength(0);
+            int cols = values.GetLength(1);
+            int outerCol = cols;
+            int innerCol = cols >= 2 ? 2 : 1;
+
+            for (int r = 1; r <= rows; r++)
+            {
+                string name = Gan_Data_linh_HoatCommand.ConvertExcelError(values[r, 1])?.ToString();
+                if (string.IsNullOrWhiteSpace(name)) continue;
+
+                Excel.Range outerCell = null;
+                Excel.Range innerCell = null;
+
+                try
+                {
+                    object outerVal = Gan_Data_linh_HoatCommand.ConvertExcelError(values[r, outerCol]);
+                    outerCell = (Excel.Range)selection.Cells[r, outerCol];
+                    string outerWs = outerCell.Worksheet.Name.Replace("'", "''");
+                    string outerAddr = "='" + outerWs + "'!" + outerCell.Address[true, true, Excel.XlReferenceStyle.xlA1, false, Type.Missing];
+                    string outerRawFormula = outerCell.Formula?.ToString() ?? "";
+                    bool outerHasFormula = outerRawFormula.StartsWith("=");
+
+                    object innerVal = Gan_Data_linh_HoatCommand.ConvertExcelError(values[r, innerCol]);
+                    innerCell = (Excel.Range)selection.Cells[r, innerCol];
+                    string innerWs = innerCell.Worksheet.Name.Replace("'", "''");
+                    string innerAddr = "='" + innerWs + "'!" + innerCell.Address[true, true, Excel.XlReferenceStyle.xlA1, false, Type.Missing];
+                    string innerRawFormula = innerCell.Formula?.ToString() ?? "";
+                    bool innerHasFormula = innerRawFormula.StartsWith("=");
+
+                    object initialAssign = outerHasFormula
+                        ? (object)outerRawFormula
+                        : (innerHasFormula ? (object)innerRawFormula : outerVal);
+
+                    result.Add(new Gan_Data
+                    {
+                        Name = name.Trim(),
+                        SourceValue = outerVal,
+                        SourceFormula = outerHasFormula ? outerRawFormula : null,
+                        SourceAddress = outerAddr,
+                        InnerValue = innerVal,
+                        InnerFormula = innerHasFormula ? innerRawFormula : null,
+                        InnerAddress = innerAddr,
+                        AssignContent = initialAssign,
+                        UseFormula = true,
+                        IsModified = false
+                    });
+                }
+                finally
+                {
+                    if (innerCell != null) Marshal.ReleaseComObject(innerCell);
+                    if (outerCell != null) Marshal.ReleaseComObject(outerCell);
+                }
+            }
+
+            return result;
+        }
+
+        private void ReloadGridData()
+        {
+            isUpdating = true;
+            try
+            {
+                dgvData.Rows.Clear();
+                lastHighlightedRowIndex = -1;
+
+                foreach (var item in items)
+                {
+                    string initialResult = FormatDisplayValue(item.SourceValue);
+                    int rowIdx = dgvData.Rows.Add(
+                        item.Name,
+                        FormatDisplayValue(item.InnerValue),
+                        FormatDisplayValue(item.SourceValue),
+                        "Pick",
+                        item.AssignContent,
+                        item.UseFormula,
+                        initialResult
+                    );
+                    ApplyRowVisual(dgvData.Rows[rowIdx], false);
+                }
+
+                dgvData.AutoResizeColumns(DataGridViewAutoSizeColumnsMode.AllCells);
+                foreach (string colName in new[] { "colName", "colInner" })
+                {
+                    var col = dgvData.Columns[colName];
+                    if (col != null)
+                    {
+                        int fittedWidth = col.Width + 12;
+                        col.AutoSizeMode = DataGridViewAutoSizeColumnMode.None;
+                        col.MinimumWidth = 45;
+                        col.Width = Math.Min(fittedWidth, 240);
+                    }
+                }
+            }
+            finally
+            {
+                isUpdating = false;
+                UpdateStatusSummary();
+            }
         }
 
         private void InitializeComponent()
