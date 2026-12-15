@@ -40,8 +40,10 @@ namespace ExcelTool2016.range
         private DataGridView dgvData;
         private Label lblStatus;
         // Trong phần khai báo UI Controls của Gan_DataForm:
+        private Button btnGoToScannedRange;
         private Button btnRescan;
         private Button btnClose;
+        private string lastScannedRangeAddress; // Lưu địa chỉ vùng đã chọn/quét (vd: 'Sheet1'!$B$3:$M$28)
         public Gan_DataForm(Excel.Application app, List<Gan_Data> items)
         {
             this.app = app;
@@ -172,7 +174,7 @@ namespace ExcelTool2016.range
                 HeaderText = "Gán bằng vị trí",
                 ReadOnly = false,
                 AutoSizeMode = DataGridViewAutoSizeColumnMode.None,
-                Width = 76,
+                Width = 50,
                 Resizable = DataGridViewTriState.False,
                 DefaultCellStyle = new DataGridViewCellStyle
                 {
@@ -187,6 +189,19 @@ namespace ExcelTool2016.range
                 ReadOnly = true,
                 AutoSizeMode = DataGridViewAutoSizeColumnMode.Fill,
                 FillWeight = 22
+            });
+
+            // Cột khóa chiều rộng: Nhảy đến vị trí đích trong công thức
+            dgvData.Columns.Add(new DataGridViewButtonColumn
+            {
+                Name = "colJump",
+                HeaderText = "Vị trí",
+                Text = "Đi tới",
+                UseColumnTextForButtonValue = true,
+                AutoSizeMode = DataGridViewAutoSizeColumnMode.None,
+                MinimumWidth = 64,
+                Width = 64,
+                Resizable = DataGridViewTriState.False
             });
 
             foreach (var item in items)
@@ -228,6 +243,12 @@ namespace ExcelTool2016.range
             btnAssignAll.Anchor = AnchorStyles.Bottom | AnchorStyles.Left;
             btnAssignAll.Click += BtnAssignAll_Click;
 
+            // Nút đi tới vùng dữ liệu đã chọn trước đó — áp sát bên trái nút QUÉT CHỌN LẠI
+            btnGoToScannedRange = MakeFlatButton("VỀ VÙNG ĐÃ CHỌN", 145, C_SecondaryBg, C_SecondaryFg, C_SecondaryBgHv);
+            btnGoToScannedRange.Location = new Point(624, 525); // 775 - 145 - 6 = 624, áp sát btnRescan (775)
+            btnGoToScannedRange.Anchor = AnchorStyles.Bottom | AnchorStyles.Right;
+            btnGoToScannedRange.Click += BtnGoToScannedRange_Click;
+
             btnRescan = MakeFlatButton("QUÉT CHỌN LẠI", 155, C_SecondaryBg, C_SecondaryFg, C_SecondaryBgHv);
             btnRescan.Location = new Point(775, 525);
             btnRescan.Anchor = AnchorStyles.Bottom | AnchorStyles.Right;
@@ -250,9 +271,9 @@ namespace ExcelTool2016.range
             };
 
             Controls.AddRange(new Control[]
-            {
-                lblTitle, lblHint, dgvData, btnAssignSelected, btnAssignAll, btnRescan, btnClose, lblStatus
-            });
+                        {
+                lblTitle, lblHint, dgvData, btnAssignSelected, btnAssignAll, btnGoToScannedRange, btnRescan, btnClose, lblStatus
+                        });
         }
 
         private int lastHighlightedRowIndex = -1;
@@ -292,8 +313,9 @@ namespace ExcelTool2016.range
 
             foreach (DataGridViewCell cell in row.Cells)
             {
-                // Giữ nguyên nút Pick để không bị đổi màu nền nút
-                if (cell.OwningColumn != null && cell.OwningColumn.Name == "colPick")
+                // Giữ nguyên nút Pick và Đi tới để không bị đổi màu nền nút theo hàng
+                if (cell.OwningColumn != null &&
+                    (cell.OwningColumn.Name == "colPick" || cell.OwningColumn.Name == "colJump"))
                     continue;
 
                 cell.Style.BackColor = rowBg;
@@ -311,6 +333,7 @@ namespace ExcelTool2016.range
                 row.Cells["colResult"].Style.ForeColor = isModified ? C_Primary : C_TextMuted;
                 row.Cells["colResult"].Style.Font = new Font("Segoe UI", 9.75F, isModified ? FontStyle.Bold : FontStyle.Regular);
             }
+
         }
         private string EvaluateExcelResult(string content, Gan_Data item)
         {
@@ -476,6 +499,10 @@ namespace ExcelTool2016.range
             if (e.ColumnIndex == dgvData.Columns["colPick"].Index)
             {
                 PickValueFromExcel(e.RowIndex);
+            }
+            else if (e.ColumnIndex == dgvData.Columns["colJump"].Index)
+            {
+                JumpToRowLocation(e.RowIndex);
             }
         }
 
@@ -728,6 +755,8 @@ namespace ExcelTool2016.range
                     return;
                 }
 
+                CaptureScannedRangeAddress(selection);
+
                 var newItems = ScanSelectionToItems(selection);
                 if (newItems.Count == 0)
                 {
@@ -876,7 +905,181 @@ namespace ExcelTool2016.range
             this.ResumeLayout(false);
 
         }
+        private string ExtractCellLocation(string rawText)
+        {
+            if (string.IsNullOrWhiteSpace(rawText)) return null;
 
+            string s = rawText.Trim();
+            if (s.StartsWith("="))
+                s = s.Substring(1).Trim();
+
+            // Chỉ nhận dạng tham chiếu ô (có dạng Sheet!A1 hoặc 'Tên sheet'!$N$209)
+            int bangIdx = s.LastIndexOf('!');
+            if (bangIdx <= 0 || bangIdx >= s.Length - 1) return null;
+
+            string sheetPart = s.Substring(0, bangIdx).Trim();
+            string cellPart = s.Substring(bangIdx + 1).Trim();
+
+            if (sheetPart.StartsWith("'") && sheetPart.EndsWith("'") && sheetPart.Length >= 2)
+            {
+                sheetPart = sheetPart.Substring(1, sheetPart.Length - 2).Replace("''", "'");
+            }
+
+            if (string.IsNullOrWhiteSpace(sheetPart) || string.IsNullOrWhiteSpace(cellPart))
+                return null;
+
+            return $"'{sheetPart.Replace("'", "''")}'!{cellPart}";
+        }
+        private string ResolveScannedRangeAddress()
+        {
+            if (!string.IsNullOrWhiteSpace(lastScannedRangeAddress))
+                return lastScannedRangeAddress;
+
+            if (items == null || items.Count == 0) return null;
+
+            // Fallback: lấy từ địa chỉ nguồn dòng đầu đến dòng cuối nếu chưa lưu trực tiếp
+            string firstAddr = items.FirstOrDefault(x => !string.IsNullOrEmpty(x.SourceAddress))?.SourceAddress;
+            string lastAddr = items.LastOrDefault(x => !string.IsNullOrEmpty(x.SourceAddress))?.SourceAddress;
+            if (string.IsNullOrEmpty(firstAddr) || string.IsNullOrEmpty(lastAddr)) return null;
+
+            string cleanFirst = firstAddr.TrimStart('=');
+            string cleanLast = lastAddr.TrimStart('=');
+
+            int bang1 = cleanFirst.LastIndexOf('!');
+            int bang2 = cleanLast.LastIndexOf('!');
+            if (bang1 <= 0 || bang2 <= 0) return null;
+
+            string sheetPart = cleanFirst.Substring(0, bang1);
+            string cell1 = cleanFirst.Substring(bang1 + 1);
+            string cell2 = cleanLast.Substring(bang2 + 1);
+
+            return $"{sheetPart}!{cell1}:{cell2}";
+        }
+
+        private void BtnGoToScannedRange_Click(object sender, EventArgs e)
+        {
+            string rangeRef = ResolveScannedRangeAddress();
+            if (string.IsNullOrWhiteSpace(rangeRef))
+            {
+                lblStatus.Text = "Chưa có thông tin vùng dữ liệu đã chọn trước đó.";
+                lblStatus.ForeColor = Color.Red;
+                return;
+            }
+
+            int bangIdx = rangeRef.LastIndexOf('!');
+            if (bangIdx <= 0) return;
+
+            string sheetName = rangeRef.Substring(0, bangIdx).Trim();
+            if (sheetName.StartsWith("'") && sheetName.EndsWith("'") && sheetName.Length >= 2)
+            {
+                sheetName = sheetName.Substring(1, sheetName.Length - 2).Replace("''", "'");
+            }
+            string rangeAddr = rangeRef.Substring(bangIdx + 1).Trim();
+
+            Excel.Workbook wb = app.ActiveWorkbook;
+            if (wb == null) return;
+
+            Excel.Worksheet targetWs = null;
+            Excel.Range targetRange = null;
+
+            try
+            {
+                targetWs = wb.Worksheets[sheetName] as Excel.Worksheet;
+                if (targetWs == null)
+                {
+                    lblStatus.Text = $"Không tìm thấy sheet '{sheetName}'.";
+                    lblStatus.ForeColor = Color.Red;
+                    return;
+                }
+
+                targetWs.Activate();
+                targetRange = targetWs.Range[rangeAddr];
+                targetRange.Select();
+
+                lblStatus.Text = $"Đã đi tới vùng đã chọn: {sheetName}!{rangeAddr.Replace("$", "")}.";
+                lblStatus.ForeColor = C_Primary;
+            }
+            catch (Exception ex)
+            {
+                lblStatus.Text = "Không thể đi tới vùng đã chọn: " + ex.Message;
+                lblStatus.ForeColor = Color.Red;
+            }
+            finally
+            {
+                if (targetRange != null) Marshal.ReleaseComObject(targetRange);
+                if (targetWs != null) Marshal.ReleaseComObject(targetWs);
+            }
+        }
+        private void JumpToRowLocation(int rowIndex)
+        {
+            if (rowIndex < 0 || rowIndex >= dgvData.Rows.Count) return;
+
+            var item = items[rowIndex];
+            string assignText = dgvData.Rows[rowIndex].Cells["colAssign"].Value?.ToString();
+
+            // Ưu tiên vị trí ở 'Giá trị sẽ thay thế' (nếu đang là công thức/địa chỉ vị trí),
+            // fallback sang LastPickedAddress hoặc SourceAddress nếu là vị trí
+            string candidate = ExtractCellLocation(assignText)
+                ?? ExtractCellLocation(item.LastPickedAddress)
+                ?? ExtractCellLocation(item.SourceAddress);
+
+            if (string.IsNullOrEmpty(candidate))
+            {
+                lblStatus.Text = $"Dòng {rowIndex + 1} không phải giá trị vị trí ô để di chuyển tới.";
+                lblStatus.ForeColor = Color.Red;
+                return;
+            }
+
+            int bangIdx = candidate.LastIndexOf('!');
+            string sheetName = candidate.Substring(0, bangIdx).Trim();
+            if (sheetName.StartsWith("'") && sheetName.EndsWith("'") && sheetName.Length >= 2)
+            {
+                sheetName = sheetName.Substring(1, sheetName.Length - 2).Replace("''", "'");
+            }
+            string cellAddr = candidate.Substring(bangIdx + 1).Trim();
+
+            Excel.Workbook wb = app.ActiveWorkbook;
+            if (wb == null) return;
+
+            Excel.Worksheet targetWs = null;
+            Excel.Range targetRange = null;
+
+            try
+            {
+                targetWs = wb.Worksheets[sheetName] as Excel.Worksheet;
+                if (targetWs == null)
+                {
+                    lblStatus.Text = $"Không tìm thấy sheet '{sheetName}'.";
+                    lblStatus.ForeColor = Color.Red;
+                    return;
+                }
+
+                targetWs.Activate();
+                targetRange = targetWs.Range[cellAddr];
+                targetRange.Select();
+
+                lblStatus.Text = $"Đã chuyển tới {sheetName}!{cellAddr.Replace("$", "")}.";
+                lblStatus.ForeColor = C_Primary;
+            }
+            catch (Exception ex)
+            {
+                lblStatus.Text = "Không thể di chuyển tới vị trí: " + ex.Message;
+                lblStatus.ForeColor = Color.Red;
+            }
+            finally
+            {
+                if (targetRange != null) Marshal.ReleaseComObject(targetRange);
+                if (targetWs != null) Marshal.ReleaseComObject(targetWs);
+            }
+        }
+
+        private void CaptureScannedRangeAddress(Excel.Range selection)
+        {
+            if (selection == null) return;
+            string wsName = selection.Worksheet.Name.Replace("'", "''");
+            string addr = selection.Address[true, true, Excel.XlReferenceStyle.xlA1, false, Type.Missing];
+            lastScannedRangeAddress = $"'{wsName}'!{addr}";
+        }
         private void Gan_DataForm_Load(object sender, EventArgs e)
         {
 
