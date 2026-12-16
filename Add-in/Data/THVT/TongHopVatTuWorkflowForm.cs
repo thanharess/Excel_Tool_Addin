@@ -30,10 +30,10 @@ namespace ExcelTool2016.data
                 if (targetRange == null || wsSrc == null)
                 {
                     MessageBox.Show(
-                        "Vui lòng bôi đen cột Tên vật tư (ví dụ cột B trên sheet THCL) trước khi bấm nút!",
-                        "Thông báo",
-                        MessageBoxButtons.OK,
-                        MessageBoxIcon.Warning);
+    "Nội dung cảnh báo...",
+    "Thông báo",
+    MessageBoxButtons.OK,
+    MessageBoxIcon.Warning);
                     return;
                 }
 
@@ -44,10 +44,10 @@ namespace ExcelTool2016.data
                 if (uniqueNames.Count == 0)
                 {
                     MessageBox.Show(
-                        "Không tìm thấy dữ liệu chữ hợp lệ trong vùng chọn.",
-                        "Thông báo",
-                        MessageBoxButtons.OK,
-                        MessageBoxIcon.Information);
+    "Nội dung thông báo...",
+    "Thông báo",
+    MessageBoxButtons.OK,
+    MessageBoxIcon.Information);
                     return;
                 }
 
@@ -81,16 +81,18 @@ namespace ExcelTool2016.data
         private readonly List<string> baseUniqueNames;
         private readonly int maxSrcRow;
         private readonly TongHopSettings settings;
+        private readonly HashSet<string> secondColSet;
 
         private CheckBox chkSkipGroupHeader;
         private ComboBox cbSort;
-        private CheckedListBox clbItems;
+        private DataGridView dgvItems;
         private Button btnMoveUp;
         private Button btnMoveDown;
         private Label lblCount;
         private Label lblConfigSummary;
         private Label statusLabel;
         private System.Windows.Forms.Timer statusTimer;
+        private bool isPopulatingGrid;
 
         public TongHopVatTuWorkflowForm(
             Excel.Application app,
@@ -104,6 +106,10 @@ namespace ExcelTool2016.data
             this.baseUniqueNames = uniqueNames;
             this.maxSrcRow = maxSrcRow;
             this.settings = settings ?? new TongHopSettings();
+            this.secondColSet = new HashSet<string>(
+                this.settings.SecondRefItems ?? new List<string>(),
+                StringComparer.Ordinal);
+            ApplyClusterSecondColToSet();
 
             Text = "Tổng Hợp Vật Tư (B1 → B2 → B3)";
             StartPosition = FormStartPosition.CenterScreen;
@@ -119,6 +125,8 @@ namespace ExcelTool2016.data
 
             int marginLeft = 22;
             int contentWidth = 696;
+            int actionColX = marginLeft + contentWidth - 125;
+            int gridWidth = actionColX - marginLeft - 12;
 
             var lblTitle = new Label
             {
@@ -202,38 +210,90 @@ namespace ExcelTool2016.data
                 Font = new Font("Segoe UI", 9.75F, FontStyle.Bold)
             };
 
-            // Kéo giãn khung chữ cả ngang lẫn dọc theo kích thước Form
-            clbItems = new CheckedListBox
+            dgvItems = new DataGridView
             {
                 Location = new Point(marginLeft, 190),
-                Size = new Size(555, 240),
+                Size = new Size(gridWidth, 240),
                 Anchor = AnchorStyles.Top | AnchorStyles.Bottom | AnchorStyles.Left | AnchorStyles.Right,
-                CheckOnClick = true,
+                AllowUserToAddRows = false,
+                AllowUserToDeleteRows = false,
+                AllowUserToResizeColumns = false,
+                AllowUserToResizeRows = false,
+                RowHeadersVisible = false,
+                ColumnHeadersVisible = true,
+                ColumnHeadersHeight = 26,
+                ColumnHeadersHeightSizeMode = DataGridViewColumnHeadersHeightSizeMode.DisableResizing,
+                MultiSelect = false,
+                SelectionMode = DataGridViewSelectionMode.FullRowSelect,
                 BorderStyle = BorderStyle.FixedSingle,
-                Font = new Font("Segoe UI", 10.5F),
-                BackColor = C_White
+                BackgroundColor = C_White,
+                GridColor = Color.FromArgb(229, 231, 235),
+                Font = new Font("Segoe UI", 10F),
+                RowTemplate = { Height = 26 }
             };
-            clbItems.ItemCheck += ClbItems_ItemCheck;
+            dgvItems.EnableHeadersVisualStyles = false;
+            dgvItems.ColumnHeadersDefaultCellStyle = new DataGridViewCellStyle
+            {
+                BackColor = C_SecondaryBg,
+                ForeColor = C_Text,
+                Font = new Font("Segoe UI", 9F, FontStyle.Bold),
+                Alignment = DataGridViewContentAlignment.MiddleCenter
+            };
+
+            var colSelect = new DataGridViewCheckBoxColumn
+            {
+                Name = "SelectItem",
+                HeaderText = "Chọn",
+                Width = 48,
+                ThreeState = false,
+                FalseValue = false,
+                TrueValue = true
+            };
+            var colName = new DataGridViewTextBoxColumn
+            {
+                Name = "ItemName",
+                HeaderText = "Tên vật tư",
+                ReadOnly = true,
+                AutoSizeMode = DataGridViewAutoSizeColumnMode.Fill,
+                DefaultCellStyle = new DataGridViewCellStyle { Alignment = DataGridViewContentAlignment.MiddleLeft }
+            };
+            var colUseSecond = new DataGridViewCheckBoxColumn
+            {
+                Name = "UseCol2",
+                HeaderText = "Cột 2",
+                Width = 58,
+                ThreeState = false,
+                FalseValue = false,
+                TrueValue = true
+            };
+            dgvItems.Columns.AddRange(colSelect, colName, colUseSecond);
+
+            dgvItems.CurrentCellDirtyStateChanged += (s, e) =>
+            {
+                if (dgvItems.IsCurrentCellDirty)
+                    dgvItems.CommitEdit(DataGridViewDataErrorContexts.Commit);
+            };
+            dgvItems.CellValueChanged += DgvItems_CellValueChanged;
 
             btnMoveUp = MakeFlatButton("Lên ▲", 125, C_SecondaryBg, C_SecondaryFg, C_SecondaryBgHv);
-            btnMoveUp.Location = new Point(593, 190);
+            btnMoveUp.Location = new Point(actionColX, 190);
             btnMoveUp.Anchor = AnchorStyles.Top | AnchorStyles.Right;
             btnMoveUp.Click += (s, e) => MoveItemUp();
 
             btnMoveDown = MakeFlatButton("Xuống ▼", 125, C_SecondaryBg, C_SecondaryFg, C_SecondaryBgHv);
-            btnMoveDown.Location = new Point(593, 232);
+            btnMoveDown.Location = new Point(actionColX, 232);
             btnMoveDown.Anchor = AnchorStyles.Top | AnchorStyles.Right;
             btnMoveDown.Click += (s, e) => MoveItemDown();
 
             var btnCheckAll = MakeFlatButton("Chọn tất cả", 115, C_SecondaryBg, C_SecondaryFg, C_SecondaryBgHv);
             btnCheckAll.Location = new Point(marginLeft, 439);
             btnCheckAll.Anchor = AnchorStyles.Bottom | AnchorStyles.Left;
-            btnCheckAll.Click += (s, e) => SetAllChecked(true);
+            btnCheckAll.Click += (s, e) => SetAllSelected(true);
 
             var btnUncheckAll = MakeFlatButton("Bỏ chọn", 115, C_SecondaryBg, C_SecondaryFg, C_SecondaryBgHv);
             btnUncheckAll.Location = new Point(marginLeft + 125, 439);
             btnUncheckAll.Anchor = AnchorStyles.Bottom | AnchorStyles.Left;
-            btnUncheckAll.Click += (s, e) => SetAllChecked(false);
+            btnUncheckAll.Click += (s, e) => SetAllSelected(false);
 
             lblCount = new Label
             {
@@ -254,11 +314,11 @@ namespace ExcelTool2016.data
             lblConfigSummary = new Label
             {
                 Text = "",
-                Location = new Point(marginLeft, 478),
-                Size = new Size(contentWidth - 135, 24),
+                Location = new Point(marginLeft, 471),
+                Size = new Size(contentWidth - 135, 36),
                 Anchor = AnchorStyles.Bottom | AnchorStyles.Left | AnchorStyles.Right,
                 ForeColor = C_TextMuted,
-                Font = new Font("Segoe UI", 8.75F, FontStyle.Italic)
+                Font = new Font("Segoe UI", 8.5F, FontStyle.Italic)
             };
 
             var btnExecute = MakeFlatButton("CHẠY XỬ LÝ (CHÈN DÒNG, ĐIỀN TÊN & GHI SUMIF)", contentWidth, C_Primary, C_White, C_PrimaryHover);
@@ -277,17 +337,100 @@ namespace ExcelTool2016.data
                 ForeColor = C_TextMuted,
                 Text = ""
             };
+
             statusTimer = new System.Windows.Forms.Timer { Interval = 4500 };
             statusTimer.Tick += (s, e) => { statusTimer.Stop(); statusLabel.Text = ""; };
 
             Controls.AddRange(new Control[]
             {
                 lblTitle, lblSubTitle,
-                grpB1, lblList, clbItems, btnMoveUp, btnMoveDown,
+                grpB1, lblList, dgvItems, btnMoveUp, btnMoveDown,
                 btnCheckAll, btnUncheckAll, lblCount,
                 lblConfigSummary, btnPickStartOutside, btnExecute, statusLabel
             });
 
+            RefreshList();
+            UpdateConfigSummary();
+        }
+
+        private void DgvItems_CellValueChanged(object sender, DataGridViewCellEventArgs e)
+        {
+            if (isPopulatingGrid || e.RowIndex < 0 || e.RowIndex >= dgvItems.Rows.Count) return;
+
+            if (e.ColumnIndex == 0)
+            {
+                UpdateCount();
+            }
+            else if (e.ColumnIndex == 2)
+            {
+                string itemName = dgvItems.Rows[e.RowIndex].Cells[1].Value?.ToString() ?? string.Empty;
+                bool isCol2 = dgvItems.Rows[e.RowIndex].Cells[2].Value is bool b && b;
+                if (!string.IsNullOrEmpty(itemName))
+                {
+                    if (isCol2) secondColSet.Add(itemName);
+                    else secondColSet.Remove(itemName);
+
+                    settings.SecondRefItems = secondColSet.ToList();
+                    TongHopVatTuService.SaveSettings(settings);
+                    UpdateConfigSummary();
+                }
+            }
+        }
+
+        private void ApplyClusterSecondColToSet()
+        {
+            var secondClusters = new HashSet<string>(
+                settings.SecondRefClusters ?? new List<string>(),
+                StringComparer.OrdinalIgnoreCase);
+
+            bool isUnlistedSelected = secondClusters.Contains(TongHopVatTuService.UnlistedClusterLabel);
+
+            foreach (string name in baseUniqueNames)
+            {
+                bool isUnlisted;
+                TongHopVatTuService.GetPriorityRank(
+                    name,
+                    settings.PriorityClusters,
+                    settings.ShowAndSortUnlistedGroup,
+                    out isUnlisted);
+
+                if (isUnlisted)
+                {
+                    if (isUnlistedSelected) secondColSet.Add(name);
+                    else secondColSet.Remove(name);
+                    continue;
+                }
+
+                string prefix = TongHopVatTuService.ExtractClusterPrefix(name);
+                bool matchedCheckedCluster = false;
+
+                foreach (string cluster in secondClusters)
+                {
+                    if (string.Equals(cluster, TongHopVatTuService.UnlistedClusterLabel, StringComparison.OrdinalIgnoreCase))
+                        continue;
+
+                    if (name.StartsWith(cluster, StringComparison.OrdinalIgnoreCase) ||
+                        prefix.Equals(cluster, StringComparison.OrdinalIgnoreCase) ||
+                        prefix.IndexOf(cluster, StringComparison.OrdinalIgnoreCase) >= 0)
+                    {
+                        matchedCheckedCluster = true;
+                        break;
+                    }
+                }
+
+                if (matchedCheckedCluster) secondColSet.Add(name);
+                else secondColSet.Remove(name);
+            }
+        }
+
+        private void SyncFromClusterManager(List<string> clusters, List<string> checkedClusters, bool showUnlisted)
+        {
+            settings.PriorityClusters = clusters;
+            settings.ShowAndSortUnlistedGroup = showUnlisted;
+            settings.SecondRefClusters = checkedClusters;
+            ApplyClusterSecondColToSet();
+            settings.SecondRefItems = secondColSet.ToList();
+            TongHopVatTuService.SaveSettings(settings);
             RefreshList();
             UpdateConfigSummary();
         }
@@ -333,11 +476,19 @@ namespace ExcelTool2016.data
             string s1 = TongHopVatTuService.SanitizeColumnLetter(settings.SrcSumCol1, "F");
             string s2 = TongHopVatTuService.SanitizeColumnLetter(settings.SrcSumCol2, "I");
             string refCol = TongHopVatTuService.SanitizeColumnLetter(settings.RefTargetCol, "D");
-            string sumText = settings.WriteFooterSum ? "Có cộng SUM dưới" : "Không cộng SUM dưới";
+            string sumText = settings.WriteFooterSum ? "Có SUM dưới" : "Không SUM";
+
+            var extras = new List<string>();
+            if (settings.MaxInsertRows > 0) extras.Add($"Max dòng: {settings.MaxInsertRows}");
+            if (settings.MaxCopyCols > 0) extras.Add($"Max cột: {settings.MaxCopyCols}");
+            int c2ItemCount = secondColSet?.Count ?? 0;
+            if (c2ItemCount > 0) extras.Add($"Cột 2: {c2ItemCount} mục");
+
+            string extraStr = extras.Count > 0 ? "  |  " + string.Join(" | ", extras) : "";
 
             lblConfigSummary.Text =
                 $"Đích: {settings.DestSheetName} ({settings.StartCellAddress})  |  Cột {refCol}  |  " +
-                $"1 > số lượng,mm: {d1} ← {s1}  |  2 > theo mét: {d2} ← {s2}  |  {sumText}";
+                $"SL/mm: {d1}←{s1}  |  Mét: {d2}←{s2}  |  {sumText}{extraStr}";
         }
 
         private void BtnOpenSettings_Click(object sender, EventArgs e)
@@ -364,108 +515,141 @@ namespace ExcelTool2016.data
                 currentList.Add(TongHopVatTuService.UnlistedClusterLabel);
             }
 
-            using (var mgr = new PriorityGroupManagerForm(currentList, settings.ShowAndSortUnlistedGroup))
+            using (var mgr = new PriorityGroupManagerForm(
+                currentList,
+                settings.ShowAndSortUnlistedGroup,
+                settings.SecondRefClusters,
+                (clusters, checkedClusters, showUnlisted) =>
+                {
+                    SyncFromClusterManager(clusters, checkedClusters, showUnlisted);
+                    SetStatus("Đã đồng bộ tích cột 2 sang bảng chính.", false);
+                }))
             {
                 this.TopMost = false;
                 if (mgr.ShowDialog(this) == DialogResult.OK)
                 {
-                    settings.PriorityClusters = mgr.ResultClusters;
-                    settings.ShowAndSortUnlistedGroup = mgr.ShowAndSortUnlistedGroup;
-                    TongHopVatTuService.SaveSettings(settings);
+                    SyncFromClusterManager(mgr.ResultClusters, mgr.ResultSecondRefClusters, mgr.ShowAndSortUnlistedGroup);
                     cbSort.SelectedIndex = 0;
-                    RefreshList();
-                    SetStatus("Đã lưu danh sách ưu tiên và cấu hình nhóm ngoài danh sách.", false);
+                    SetStatus("Đã lưu danh sách ưu tiên và đồng bộ tích cột 2.", false);
                 }
                 this.TopMost = true;
                 this.Activate();
             }
         }
 
-        private void ClbItems_ItemCheck(object sender, ItemCheckEventArgs e)
-        {
-            if (!clbItems.IsHandleCreated || clbItems.IsDisposed) return;
-
-            clbItems.BeginInvoke(new Action(() =>
-            {
-                if (!lblCount.IsDisposed)
-                    lblCount.Text = $"{clbItems.CheckedItems.Count} mục được chọn";
-            }));
-        }
-
         private void RefreshList()
         {
             var uncheckedSet = new HashSet<string>(StringComparer.Ordinal);
-            for (int i = 0; i < clbItems.Items.Count; i++)
+            for (int i = 0; i < dgvItems.Rows.Count; i++)
             {
-                if (clbItems.GetItemCheckState(i) == CheckState.Unchecked)
-                    uncheckedSet.Add(clbItems.Items[i].ToString());
+                bool isSel = dgvItems.Rows[i].Cells[0].Value is bool b && b;
+                string name = dgvItems.Rows[i].Cells[1].Value?.ToString() ?? string.Empty;
+                if (!isSel && !string.IsNullOrEmpty(name))
+                    uncheckedSet.Add(name);
             }
 
             IEnumerable<string> query = baseUniqueNames;
             if (chkSkipGroupHeader.Checked)
                 query = query.Where(x => !TongHopVatTuService.IsGroupHeader(x));
 
-            List<string> list = TongHopVatTuService.SortItems(    query,    cbSort.SelectedIndex,    settings.PriorityClusters,    settings.ShowAndSortUnlistedGroup);
+            List<string> list = TongHopVatTuService.SortItems(
+                query,
+                cbSort.SelectedIndex,
+                settings.PriorityClusters,
+                settings.ShowAndSortUnlistedGroup);
 
-            clbItems.BeginUpdate();
-            clbItems.Items.Clear();
+            isPopulatingGrid = true;
+            dgvItems.Rows.Clear();
             foreach (var item in list)
             {
-                clbItems.Items.Add(item, !uncheckedSet.Contains(item));
+                bool isSelected = !uncheckedSet.Contains(item);
+                bool isCol2 = secondColSet.Contains(item);
+                int rowIdx = dgvItems.Rows.Add(isSelected, item, isCol2);
+                dgvItems.Rows[rowIdx].Height = 26;
             }
-            clbItems.EndUpdate();
-
+            isPopulatingGrid = false;
             UpdateCount();
         }
 
         private void MoveItemUp()
         {
-            int idx = clbItems.SelectedIndex;
+            if (dgvItems.CurrentRow == null) return;
+            int idx = dgvItems.CurrentRow.Index;
             if (idx > 0)
             {
-                object item = clbItems.Items[idx];
-                bool isChecked = clbItems.GetItemChecked(idx);
-                clbItems.Items.RemoveAt(idx);
-                clbItems.Items.Insert(idx - 1, item);
-                clbItems.SetItemChecked(idx - 1, isChecked);
-                clbItems.SelectedIndex = idx - 1;
+                isPopulatingGrid = true;
+                bool sel = dgvItems.Rows[idx].Cells[0].Value is bool b0 && b0;
+                object name = dgvItems.Rows[idx].Cells[1].Value;
+                bool col2 = dgvItems.Rows[idx].Cells[2].Value is bool b2 && b2;
+
+                dgvItems.Rows.RemoveAt(idx);
+                dgvItems.Rows.Insert(idx - 1, sel, name, col2);
+                dgvItems.Rows[idx - 1].Height = 26;
+                dgvItems.CurrentCell = dgvItems.Rows[idx - 1].Cells[1];
+                isPopulatingGrid = false;
             }
         }
 
         private void MoveItemDown()
         {
-            int idx = clbItems.SelectedIndex;
-            if (idx >= 0 && idx < clbItems.Items.Count - 1)
+            if (dgvItems.CurrentRow == null) return;
+            int idx = dgvItems.CurrentRow.Index;
+            if (idx >= 0 && idx < dgvItems.Rows.Count - 1)
             {
-                object item = clbItems.Items[idx];
-                bool isChecked = clbItems.GetItemChecked(idx);
-                clbItems.Items.RemoveAt(idx);
-                clbItems.Items.Insert(idx + 1, item);
-                clbItems.SetItemChecked(idx + 1, isChecked);
-                clbItems.SelectedIndex = idx + 1;
+                isPopulatingGrid = true;
+                bool sel = dgvItems.Rows[idx].Cells[0].Value is bool b0 && b0;
+                object name = dgvItems.Rows[idx].Cells[1].Value;
+                bool col2 = dgvItems.Rows[idx].Cells[2].Value is bool b2 && b2;
+
+                dgvItems.Rows.RemoveAt(idx);
+                dgvItems.Rows.Insert(idx + 1, sel, name, col2);
+                dgvItems.Rows[idx + 1].Height = 26;
+                dgvItems.CurrentCell = dgvItems.Rows[idx + 1].Cells[1];
+                isPopulatingGrid = false;
             }
         }
 
-        private void SetAllChecked(bool check)
+        private void SetAllSelected(bool check)
         {
-            clbItems.BeginUpdate();
-            for (int i = 0; i < clbItems.Items.Count; i++)
+            isPopulatingGrid = true;
+            for (int i = 0; i < dgvItems.Rows.Count; i++)
             {
-                clbItems.SetItemChecked(i, check);
+                dgvItems.Rows[i].Cells[0].Value = check;
             }
-            clbItems.EndUpdate();
+            isPopulatingGrid = false;
             UpdateCount();
         }
 
         private void UpdateCount()
         {
-            if (!lblCount.IsDisposed)
-                lblCount.Text = $"{clbItems.CheckedItems.Count} mục được chọn";
+            if (lblCount.IsDisposed) return;
+            int count = 0;
+            for (int i = 0; i < dgvItems.Rows.Count; i++)
+            {
+                if (dgvItems.Rows[i].Cells[0].Value is bool b && b)
+                    count++;
+            }
+            lblCount.Text = $"{count} mục được chọn";
         }
 
         private void BtnExecute_Click(object sender, EventArgs e)
         {
-            var selectedNames = clbItems.CheckedItems.Cast<object>().Select(x => x.ToString()).ToList();
+            var selectedNames = new List<string>();
+            var activeSecondColSet = new HashSet<string>(StringComparer.Ordinal);
+
+            for (int i = 0; i < dgvItems.Rows.Count; i++)
+            {
+                bool isSel = dgvItems.Rows[i].Cells[0].Value is bool b0 && b0;
+                string name = dgvItems.Rows[i].Cells[1].Value?.ToString() ?? string.Empty;
+                bool isCol2 = dgvItems.Rows[i].Cells[2].Value is bool b2 && b2;
+
+                if (!string.IsNullOrEmpty(name))
+                {
+                    if (isSel) selectedNames.Add(name);
+                    if (isCol2) activeSecondColSet.Add(name);
+                }
+            }
+
             if (selectedNames.Count == 0)
             {
                 SetStatus("Vui lòng chọn ít nhất 1 tên vật tư để xử lý.", true);
@@ -474,19 +658,24 @@ namespace ExcelTool2016.data
 
             settings.SkipGroupHeader = chkSkipGroupHeader.Checked;
             settings.SortMode = cbSort.SelectedIndex;
+            settings.SecondRefItems = activeSecondColSet.ToList();
             TongHopVatTuService.SaveSettings(settings);
 
             try
             {
                 TongHopApplyResult result = TongHopVatTuService.ApplyToDestinationSheet(
-                    app, wsSrc, maxSrcRow, selectedNames, settings);
+                    app, wsSrc, maxSrcRow, selectedNames, settings, activeSecondColSet);
 
                 string sumInfo = settings.WriteFooterSum
                     ? $"\n- Dòng tổng SUM: dòng {result.TotalRowIndex} ({settings.DestCol1}{result.TotalRowIndex}, {settings.DestCol2}{result.TotalRowIndex})"
                     : "";
 
+                string capWarning = result.WrittenNamesCount < selectedNames.Count
+                    ? $"\n- Đã giới hạn ghi {result.WrittenNamesCount}/{selectedNames.Count} mục theo mức chèn tối đa ({settings.MaxInsertRows} dòng)."
+                    : "";
+
                 MessageBox.Show(
-                    $"Hoàn tất!\n- Đã điền: {result.WrittenNamesCount} tên vật tư\n- Chèn thêm: {result.InsertedRowsCount} hàng\n- Ghi công thức SUMIF: {result.FormulaRowsCount} dòng{sumInfo}",
+                    $"Hoàn tất!\n- Đã điền: {result.WrittenNamesCount} tên vật tư\n- Chèn thêm: {result.InsertedRowsCount} hàng\n- Ghi công thức SUMIF: {result.FormulaRowsCount} dòng{sumInfo}{capWarning}",
                     "Thành công",
                     MessageBoxButtons.OK,
                     MessageBoxIcon.Information);
@@ -539,6 +728,8 @@ namespace ExcelTool2016.data
         private TextBox txtSrcCol1;
         private TextBox txtDstCol2;
         private TextBox txtSrcCol2;
+        private TextBox txtMaxInsertRows;
+        private TextBox txtMaxCopyCols;
         private CheckBox chkWriteFormulas;
         private CheckBox chkWriteFooterSum;
 
@@ -551,7 +742,7 @@ namespace ExcelTool2016.data
             FormBorderStyle = FormBorderStyle.FixedDialog;
             MaximizeBox = false;
             MinimizeBox = false;
-            ClientSize = new Size(580, 455);
+            ClientSize = new Size(580, 530);
             Font = new Font("Segoe UI", 9.75F);
             BackColor = Color.FromArgb(249, 250, 251);
 
@@ -585,7 +776,6 @@ namespace ExcelTool2016.data
                 Text = settings.DestSheetName
             };
 
-            // Đưa cột tham chiếu (mặc định D, không khóa cứng) xuống dưới để rộng rãi và đủ chữ
             var lblRefCol = new Label
             {
                 Text = "Cột tham chiếu:",
@@ -722,10 +912,42 @@ namespace ExcelTool2016.data
                 AutoSize = true
             };
 
+            var lblMaxInsert = new Label
+            {
+                Text = "Giới hạn số dòng copy chèn tối đa (0 = không giới hạn):",
+                Location = new Point(18, 328),
+                AutoSize = true
+            };
+
+            txtMaxInsertRows = new TextBox
+            {
+                Location = new Point(362, 325),
+                Width = 72,
+                Text = Math.Max(0, settings.MaxInsertRows).ToString(),
+                TextAlign = HorizontalAlignment.Center,
+                Font = new Font("Segoe UI", 9.75F, FontStyle.Bold)
+            };
+
+            var lblMaxCols = new Label
+            {
+                Text = "Giới hạn số cột copy chèn tối đa (0 = cả dòng):",
+                Location = new Point(18, 362),
+                AutoSize = true
+            };
+
+            txtMaxCopyCols = new TextBox
+            {
+                Location = new Point(362, 359),
+                Width = 72,
+                Text = Math.Max(0, settings.MaxCopyCols).ToString(),
+                TextAlign = HorizontalAlignment.Center,
+                Font = new Font("Segoe UI", 9.75F, FontStyle.Bold)
+            };
+
             var btnSave = new Button
             {
                 Text = "Lưu cài đặt",
-                Location = new Point(320, 392),
+                Location = new Point(320, 472),
                 Size = new Size(130, 36),
                 BackColor = Color.FromArgb(37, 99, 235),
                 ForeColor = Color.White,
@@ -738,7 +960,7 @@ namespace ExcelTool2016.data
             var btnCancel = new Button
             {
                 Text = "Hủy",
-                Location = new Point(460, 392),
+                Location = new Point(460, 472),
                 Size = new Size(102, 36)
             };
             btnCancel.Click += (s, e) => { DialogResult = DialogResult.Cancel; Close(); };
@@ -748,6 +970,7 @@ namespace ExcelTool2016.data
                 lblStart, txtStartCell, lblSheet, txtDestSheet,
                 lblRefCol, txtRefTargetCol, lblColD, cbColDRef,
                 grpType1, grpType2, chkWriteFormulas, chkWriteFooterSum,
+                lblMaxInsert, txtMaxInsertRows, lblMaxCols, txtMaxCopyCols,
                 btnSave, btnCancel
             });
         }
@@ -761,6 +984,18 @@ namespace ExcelTool2016.data
                 return;
             }
 
+            if (!int.TryParse(txtMaxInsertRows.Text?.Trim(), out int maxIns) || maxIns < 0)
+            {
+                MessageBox.Show("Giới hạn số dòng copy chèn phải là số nguyên >= 0 (0 = không giới hạn).", "Thông báo");
+                return;
+            }
+
+            if (!int.TryParse(txtMaxCopyCols.Text?.Trim(), out int maxCols) || maxCols < 0)
+            {
+                MessageBox.Show("Giới hạn số cột copy chèn phải là số nguyên >= 0 (0 = cả dòng).", "Thông báo");
+                return;
+            }
+
             settings.StartCellAddress = startAddr;
             settings.DestSheetName = string.IsNullOrWhiteSpace(txtDestSheet.Text) ? "Mẫu THVT" : txtDestSheet.Text.Trim();
             settings.RefTargetCol = TongHopVatTuService.SanitizeColumnLetter(txtRefTargetCol.Text, "D");
@@ -771,6 +1006,8 @@ namespace ExcelTool2016.data
             settings.SrcSumCol2 = TongHopVatTuService.SanitizeColumnLetter(txtSrcCol2.Text, "I");
             settings.WriteFormulas = chkWriteFormulas.Checked;
             settings.WriteFooterSum = chkWriteFooterSum.Checked;
+            settings.MaxInsertRows = maxIns;
+            settings.MaxCopyCols = maxCols;
 
             DialogResult = DialogResult.OK;
             Close();
@@ -779,32 +1016,49 @@ namespace ExcelTool2016.data
 
     internal sealed class PriorityGroupManagerForm : Form
     {
-        private readonly ListBox lstClusters;
+        private readonly DataGridView dgvClusters;
         private readonly TextBox txtNewCluster;
         private readonly CheckBox chkShowUnlistedGroup;
+        private readonly CheckBox chkAutoSyncToMain;
         private readonly Button btnUp;
         private readonly Button btnDown;
-        private readonly Button btnRemove;
+        private readonly Action<List<string>, List<string>, bool> onSyncToMain;
+        private bool isLoadingRows;
 
         public List<string> ResultClusters { get; private set; }
         public bool ShowAndSortUnlistedGroup { get; private set; }
+        public List<string> ResultSecondRefClusters { get; private set; }
 
-        public PriorityGroupManagerForm(IEnumerable<string> initialClusters, bool showAndSortUnlistedGroup)
+        public PriorityGroupManagerForm(
+            IEnumerable<string> initialClusters,
+            bool showAndSortUnlistedGroup,
+            IEnumerable<string> initialSecondRefClusters,
+            Action<List<string>, List<string>, bool> onSyncToMain = null)
         {
+            this.onSyncToMain = onSyncToMain;
+
+            var initialSecondSet = new HashSet<string>(
+                initialSecondRefClusters ?? Enumerable.Empty<string>(),
+                StringComparer.OrdinalIgnoreCase);
+
             Text = "Quản Lý Thứ Tự Ưu Tiên Cụm Từ";
             StartPosition = FormStartPosition.CenterParent;
             FormBorderStyle = FormBorderStyle.FixedDialog;
             MaximizeBox = false;
             MinimizeBox = false;
-            ClientSize = new Size(560, 535);
+            ClientSize = new Size(585, 555);
             Font = new Font("Segoe UI", 9.75F);
             BackColor = Color.FromArgb(249, 250, 251);
 
+            int listLeft = 18;
+            int gridWidth = 402;
+            int btnLeft = listLeft + gridWidth + 12;
+
             var lblDesc = new Label
             {
-                Text = "Danh sách tự nhập/lưu. Các mục cùng cụm gom cạnh nhau & sort theo tên:",
-                Location = new Point(18, 14),
-                Size = new Size(524, 24),
+                Text = "Tích cột 2 (theo mét) cho từng cụm. Các mục cùng cụm gom cạnh nhau & sort tên:",
+                Location = new Point(listLeft, 14),
+                Size = new Size(548, 24),
                 ForeColor = Color.FromArgb(31, 41, 55),
                 Font = new Font("Segoe UI", 9.25F, FontStyle.Bold)
             };
@@ -813,52 +1067,115 @@ namespace ExcelTool2016.data
             {
                 Text = "Hiện & sắp xếp nhóm \"Tên không có trong danh sách\" (gộp mục ngoài danh sách)",
                 Checked = showAndSortUnlistedGroup,
-                Location = new Point(18, 40),
-                Size = new Size(524, 24),
+                Location = new Point(listLeft, 40),
+                Size = new Size(548, 24),
                 ForeColor = Color.FromArgb(31, 41, 55)
             };
             chkShowUnlistedGroup.CheckedChanged += (s, e) => SyncUnlistedGroupState();
 
-            lstClusters = new ListBox
+            dgvClusters = new DataGridView
             {
-                Location = new Point(18, 70),
-                Size = new Size(396, 325),
+                Location = new Point(listLeft, 72),
+                Size = new Size(gridWidth, 345),
+                AllowUserToAddRows = false,
+                AllowUserToDeleteRows = false,
+                AllowUserToResizeColumns = false,
+                AllowUserToResizeRows = false,
+                RowHeadersVisible = false,
+                ColumnHeadersVisible = true,
+                ColumnHeadersHeight = 26,
+                ColumnHeadersHeightSizeMode = DataGridViewColumnHeadersHeightSizeMode.DisableResizing,
+                MultiSelect = false,
+                SelectionMode = DataGridViewSelectionMode.FullRowSelect,
+                BorderStyle = BorderStyle.FixedSingle,
+                BackgroundColor = Color.White,
+                GridColor = Color.FromArgb(229, 231, 235),
                 Font = new Font("Segoe UI", 10F),
-                BorderStyle = BorderStyle.FixedSingle
+                RowTemplate = { Height = 26 }
+            };
+            dgvClusters.EnableHeadersVisualStyles = false;
+            dgvClusters.ColumnHeadersDefaultCellStyle = new DataGridViewCellStyle
+            {
+                BackColor = Color.FromArgb(243, 244, 246),
+                ForeColor = Color.FromArgb(31, 41, 55),
+                Font = new Font("Segoe UI", 9F, FontStyle.Bold),
+                Alignment = DataGridViewContentAlignment.MiddleCenter
             };
 
+            var colClusterName = new DataGridViewTextBoxColumn
+            {
+                Name = "ClusterName",
+                HeaderText = "Cụm từ ưu tiên",
+                ReadOnly = true,
+                AutoSizeMode = DataGridViewAutoSizeColumnMode.Fill,
+                DefaultCellStyle = new DataGridViewCellStyle { Alignment = DataGridViewContentAlignment.MiddleLeft }
+            };
+            var colClusterCol2 = new DataGridViewCheckBoxColumn
+            {
+                Name = "ClusterCol2",
+                HeaderText = "Cột 2",
+                Width = 60,
+                AutoSizeMode = DataGridViewAutoSizeColumnMode.None,
+                ThreeState = false,
+                FalseValue = false,
+                TrueValue = true
+            };
+            dgvClusters.Columns.AddRange(colClusterName, colClusterCol2);
+
+            dgvClusters.CellContentClick += (s, e) =>
+            {
+                if (isLoadingRows || e.RowIndex < 0 || e.RowIndex >= dgvClusters.Rows.Count) return;
+                if (e.ColumnIndex == 1 && dgvClusters.IsCurrentCellDirty)
+                    dgvClusters.CommitEdit(DataGridViewDataErrorContexts.Commit);
+            };
+            dgvClusters.CellValueChanged += (s, e) =>
+            {
+                if (isLoadingRows || e.RowIndex < 0 || e.RowIndex >= dgvClusters.Rows.Count || e.ColumnIndex != 1) return;
+                if (chkAutoSyncToMain.Checked)
+                    TriggerSyncToMain();
+            };
+            dgvClusters.SelectionChanged += (s, e) =>
+            {
+                if (!isLoadingRows) SyncUnlistedGroupState();
+            };
+
+            isLoadingRows = true;
             foreach (var c in initialClusters)
             {
                 if (!string.IsNullOrWhiteSpace(c))
-                    lstClusters.Items.Add(c.Trim());
+                {
+                    string clean = c.Trim();
+                    int rIdx = dgvClusters.Rows.Add(clean, initialSecondSet.Contains(clean));
+                    dgvClusters.Rows[rIdx].Height = 26;
+                }
             }
+            isLoadingRows = false;
 
-            btnUp = new Button { Text = "Lên ▲", Location = new Point(426, 70), Size = new Size(116, 34) };
+            btnUp = new Button { Text = "Lên ▲", Location = new Point(btnLeft, 72), Size = new Size(140, 34) };
             btnUp.Click += (s, e) => MoveSelected(-1);
 
-            btnDown = new Button { Text = "Xuống ▼", Location = new Point(426, 112), Size = new Size(116, 34) };
+            btnDown = new Button { Text = "Xuống ▼", Location = new Point(btnLeft, 114), Size = new Size(140, 34) };
             btnDown.Click += (s, e) => MoveSelected(1);
 
-            btnRemove = new Button { Text = "Xóa cụm", Location = new Point(426, 154), Size = new Size(116, 34) };
-            btnRemove.Click += (s, e) =>
+            chkAutoSyncToMain = new CheckBox
             {
-                int idx = lstClusters.SelectedIndex;
-                if (idx >= 0)
-                {
-                    string selected = lstClusters.Items[idx].ToString();
-                    if (string.Equals(selected, TongHopVatTuService.UnlistedClusterLabel, StringComparison.OrdinalIgnoreCase))
-                    {
-                        MessageBox.Show("Nhóm \"Tên không có trong danh sách\" cần giữ lại để gộp các mục ngoài danh sách.", "Thông báo");
-                        return;
-                    }
-                    lstClusters.Items.RemoveAt(idx);
-                }
+                Text = "Đồng bộ tích\nbảng chính",
+                Checked = true,
+                Location = new Point(btnLeft, 156),
+                Size = new Size(145, 44),
+                ForeColor = Color.FromArgb(31, 41, 55),
+                Font = new Font("Segoe UI", 9F, FontStyle.Bold)
+            };
+            chkAutoSyncToMain.CheckedChanged += (s, e) =>
+            {
+                if (!isLoadingRows && chkAutoSyncToMain.Checked)
+                    TriggerSyncToMain();
             };
 
             txtNewCluster = new TextBox
             {
-                Location = new Point(18, 408),
-                Width = 280,
+                Location = new Point(listLeft, 428),
+                Width = gridWidth - 116,
                 Height = 30,
                 Font = new Font("Segoe UI", 9.75F)
             };
@@ -866,7 +1183,7 @@ namespace ExcelTool2016.data
             var btnAdd = new Button
             {
                 Text = "+ Thêm cụm",
-                Location = new Point(304, 407),
+                Location = new Point(listLeft + txtNewCluster.Width + 6, 427),
                 Size = new Size(110, 32),
                 Font = new Font("Segoe UI", 9.25F, FontStyle.Bold)
             };
@@ -875,16 +1192,23 @@ namespace ExcelTool2016.data
                 string val = txtNewCluster.Text?.Trim();
                 if (!string.IsNullOrEmpty(val))
                 {
-                    lstClusters.Items.Insert(0, val);
-                    lstClusters.SelectedIndex = 0;
+                    isLoadingRows = true;
+                    dgvClusters.Rows.Insert(0, val, false);
+                    dgvClusters.Rows[0].Height = 26;
+                    dgvClusters.ClearSelection();
+                    dgvClusters.Rows[0].Selected = true;
+                    if (dgvClusters.Columns.Count > 0)
+                        dgvClusters.CurrentCell = dgvClusters.Rows[0].Cells[0];
+                    isLoadingRows = false;
                     txtNewCluster.Clear();
+                    SyncUnlistedGroupState();
                 }
             };
 
             var btnSave = new Button
             {
                 Text = "Áp dụng & Lưu",
-                Location = new Point(290, 474),
+                Location = new Point(315, 492),
                 Size = new Size(145, 36),
                 BackColor = Color.FromArgb(37, 99, 235),
                 ForeColor = Color.White,
@@ -894,8 +1218,10 @@ namespace ExcelTool2016.data
             btnSave.FlatAppearance.BorderSize = 0;
             btnSave.Click += (s, e) =>
             {
-                ShowAndSortUnlistedGroup = chkShowUnlistedGroup.Checked;
-                ResultClusters = lstClusters.Items.Cast<object>().Select(x => x.ToString()).ToList();
+                CollectResults(out var clusters, out var checkedClusters, out bool showUnlisted);
+                ResultClusters = clusters;
+                ResultSecondRefClusters = checkedClusters;
+                ShowAndSortUnlistedGroup = showUnlisted;
                 DialogResult = DialogResult.OK;
                 Close();
             };
@@ -903,7 +1229,7 @@ namespace ExcelTool2016.data
             var btnCancel = new Button
             {
                 Text = "Hủy",
-                Location = new Point(445, 474),
+                Location = new Point(470, 492),
                 Size = new Size(97, 36),
                 Font = new Font("Segoe UI", 9.5F)
             };
@@ -911,59 +1237,112 @@ namespace ExcelTool2016.data
 
             Controls.AddRange(new Control[]
             {
-            lblDesc, chkShowUnlistedGroup, lstClusters, btnUp, btnDown, btnRemove,
-            txtNewCluster, btnAdd, btnSave, btnCancel
+                lblDesc, chkShowUnlistedGroup,
+                dgvClusters, btnUp, btnDown, chkAutoSyncToMain,
+                txtNewCluster, btnAdd, btnSave, btnCancel
             });
 
+            if (dgvClusters.Rows.Count > 0)
+            {
+                isLoadingRows = true;
+                dgvClusters.Rows[0].Selected = true;
+                if (dgvClusters.Columns.Count > 0)
+                    dgvClusters.CurrentCell = dgvClusters.Rows[0].Cells[0];
+                isLoadingRows = false;
+            }
+
             SyncUnlistedGroupState();
+        }
+
+        private void TriggerSyncToMain()
+        {
+            CollectResults(out var clusters, out var checkedClusters, out bool showUnlisted);
+            ResultClusters = clusters;
+            ResultSecondRefClusters = checkedClusters;
+            ShowAndSortUnlistedGroup = showUnlisted;
+            onSyncToMain?.Invoke(clusters, checkedClusters, showUnlisted);
+        }
+
+        private void CollectResults(out List<string> clusters, out List<string> checkedClusters, out bool showUnlisted)
+        {
+            if (dgvClusters.IsCurrentCellDirty)
+                dgvClusters.CommitEdit(DataGridViewDataErrorContexts.Commit);
+
+            showUnlisted = chkShowUnlistedGroup.Checked;
+            clusters = new List<string>();
+            checkedClusters = new List<string>();
+
+            for (int i = 0; i < dgvClusters.Rows.Count; i++)
+            {
+                string name = dgvClusters.Rows[i].Cells[0].Value?.ToString() ?? string.Empty;
+                if (!string.IsNullOrWhiteSpace(name))
+                {
+                    clusters.Add(name);
+                    if (dgvClusters.Rows[i].Cells[1].Value is bool b && b)
+                        checkedClusters.Add(name);
+                }
+            }
+        }
+
+        private int GetSelectedRowIndex()
+        {
+            if (dgvClusters.SelectedRows.Count > 0)
+                return dgvClusters.SelectedRows[0].Index;
+            if (dgvClusters.CurrentRow != null)
+                return dgvClusters.CurrentRow.Index;
+            return -1;
         }
 
         private void SyncUnlistedGroupState()
         {
             bool enabled = chkShowUnlistedGroup.Checked;
-            int idx = -1;
-            for (int i = 0; i < lstClusters.Items.Count; i++)
+            int unlistedIdx = -1;
+            for (int i = 0; i < dgvClusters.Rows.Count; i++)
             {
-                if (string.Equals(lstClusters.Items[i].ToString(), TongHopVatTuService.UnlistedClusterLabel, StringComparison.OrdinalIgnoreCase))
+                string val = dgvClusters.Rows[i].Cells[0].Value?.ToString() ?? string.Empty;
+                if (string.Equals(val, TongHopVatTuService.UnlistedClusterLabel, StringComparison.OrdinalIgnoreCase))
                 {
-                    idx = i;
+                    unlistedIdx = i;
                     break;
                 }
             }
 
-            if (!enabled && lstClusters.SelectedIndex >= 0 && lstClusters.SelectedIndex == idx)
-            {
-                btnUp.Enabled = false;
-                btnDown.Enabled = false;
-                btnRemove.Enabled = false;
-            }
-            else
-            {
-                btnUp.Enabled = true;
-                btnDown.Enabled = true;
-                btnRemove.Enabled = true;
-            }
+            int selIdx = GetSelectedRowIndex();
+            bool blockMove = !enabled && selIdx >= 0 && selIdx == unlistedIdx;
+            btnUp.Enabled = !blockMove;
+            btnDown.Enabled = !blockMove;
         }
 
         private void MoveSelected(int delta)
         {
-            int idx = lstClusters.SelectedIndex;
-            if (idx < 0) return;
+            int idx = GetSelectedRowIndex();
+            if (idx < 0 || idx >= dgvClusters.Rows.Count) return;
 
+            string currentVal = dgvClusters.Rows[idx].Cells[0].Value?.ToString() ?? string.Empty;
             if (!chkShowUnlistedGroup.Checked &&
-                string.Equals(lstClusters.Items[idx].ToString(), TongHopVatTuService.UnlistedClusterLabel, StringComparison.OrdinalIgnoreCase))
+                string.Equals(currentVal, TongHopVatTuService.UnlistedClusterLabel, StringComparison.OrdinalIgnoreCase))
             {
                 MessageBox.Show("Hãy tích chọn mục \"Tên không có trong danh sách\" nếu muốn sắp xếp vị trí nhóm này.", "Thông báo");
                 return;
             }
 
             int newIdx = idx + delta;
-            if (newIdx >= 0 && newIdx < lstClusters.Items.Count)
+            if (newIdx >= 0 && newIdx < dgvClusters.Rows.Count)
             {
-                object item = lstClusters.Items[idx];
-                lstClusters.Items.RemoveAt(idx);
-                lstClusters.Items.Insert(newIdx, item);
-                lstClusters.SelectedIndex = newIdx;
+                isLoadingRows = true;
+                object name = dgvClusters.Rows[idx].Cells[0].Value;
+                bool col2 = dgvClusters.Rows[idx].Cells[1].Value is bool b && b;
+
+                dgvClusters.Rows.RemoveAt(idx);
+                dgvClusters.Rows.Insert(newIdx, name, col2);
+                dgvClusters.Rows[newIdx].Height = 26;
+                dgvClusters.ClearSelection();
+                dgvClusters.Rows[newIdx].Selected = true;
+                if (dgvClusters.Columns.Count > 0)
+                    dgvClusters.CurrentCell = dgvClusters.Rows[newIdx].Cells[0];
+                isLoadingRows = false;
+
+                SyncUnlistedGroupState();
             }
         }
     }

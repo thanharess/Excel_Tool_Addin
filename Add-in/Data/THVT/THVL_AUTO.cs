@@ -21,10 +21,13 @@ namespace ExcelTool2016.data
         public bool WriteFooterSum { get; set; } = true;
         public bool ColDReferencesCol1 { get; set; } = true;
         public bool SkipGroupHeader { get; set; } = true;
-        // Trong TongHopSettings:
         public bool ShowAndSortUnlistedGroup { get; set; } = true;
         public int SortMode { get; set; } = 0;
         public string RefTargetCol { get; set; } = "D";
+        public int MaxInsertRows { get; set; } = 200;
+        public int MaxCopyCols { get; set; } = 15;
+        public List<string> SecondRefItems { get; set; } = new List<string>();
+        public List<string> SecondRefClusters { get; set; } = new List<string>();
         public List<string> PriorityClusters { get; set; } = new List<string>(TongHopVatTuService.DefaultPriorityClusters);
     }
 
@@ -128,6 +131,32 @@ namespace ExcelTool2016.data
                 if (map.TryGetValue("ShowAndSortUnlistedGroup", out string su) && bool.TryParse(su, out bool bSu))
                     settings.ShowAndSortUnlistedGroup = bSu;
 
+                if (map.TryGetValue("MaxInsertRows", out string mir) && int.TryParse(mir, out int iMir))
+                    settings.MaxInsertRows = Math.Max(0, iMir);
+
+                if (map.TryGetValue("MaxCopyCols", out string mcc) && int.TryParse(mcc, out int iMcc))
+                    settings.MaxCopyCols = Math.Max(0, iMcc);
+
+                if (map.TryGetValue("SecondRefItems", out string secRaw) && !string.IsNullOrWhiteSpace(secRaw))
+                {
+                    settings.SecondRefItems = secRaw
+                        .Split(new[] { "||" }, StringSplitOptions.RemoveEmptyEntries)
+                        .Select(x => Uri.UnescapeDataString(x).Trim())
+                        .Where(x => !string.IsNullOrWhiteSpace(x))
+                        .Distinct(StringComparer.Ordinal)
+                        .ToList();
+                }
+
+                if (map.TryGetValue("SecondRefClusters", out string secClusterRaw) && !string.IsNullOrWhiteSpace(secClusterRaw))
+                {
+                    settings.SecondRefClusters = secClusterRaw
+                        .Split(new[] { "||" }, StringSplitOptions.RemoveEmptyEntries)
+                        .Select(x => Uri.UnescapeDataString(x).Trim())
+                        .Where(x => !string.IsNullOrWhiteSpace(x))
+                        .Distinct(StringComparer.OrdinalIgnoreCase)
+                        .ToList();
+                }
+
                 if (map.TryGetValue("PriorityClusters", out string clustersRaw) && !string.IsNullOrWhiteSpace(clustersRaw))
                 {
                     var parsed = clustersRaw
@@ -161,6 +190,16 @@ namespace ExcelTool2016.data
                     .Where(x => !string.IsNullOrWhiteSpace(x))
                     .Select(x => Uri.EscapeDataString(x.Trim()));
 
+                var secondRefEncoded = (settings.SecondRefItems ?? new List<string>())
+                    .Where(x => !string.IsNullOrWhiteSpace(x))
+                    .Distinct(StringComparer.Ordinal)
+                    .Select(x => Uri.EscapeDataString(x));
+
+                var secondClusterEncoded = (settings.SecondRefClusters ?? new List<string>())
+                    .Where(x => !string.IsNullOrWhiteSpace(x))
+                    .Distinct(StringComparer.OrdinalIgnoreCase)
+                    .Select(x => Uri.EscapeDataString(x.Trim()));
+
                 var lines = new List<string>
                 {
                     "DestSheetName=" + (settings.DestSheetName ?? "Mẫu THVT"),
@@ -175,8 +214,12 @@ namespace ExcelTool2016.data
                     "RefTargetCol=" + SanitizeColumnLetter(settings.RefTargetCol, "D"),
                     "SkipGroupHeader=" + settings.SkipGroupHeader,
                     "ShowAndSortUnlistedGroup=" + settings.ShowAndSortUnlistedGroup,
+                    "MaxInsertRows=" + Math.Max(0, settings.MaxInsertRows),
+                    "MaxCopyCols=" + Math.Max(0, settings.MaxCopyCols),
                     "SortMode=" + settings.SortMode,
-                    "PriorityClusters=" + string.Join("||", clusters)
+                    "PriorityClusters=" + string.Join("||", clusters),
+                    "SecondRefItems=" + string.Join("||", secondRefEncoded),
+                    "SecondRefClusters=" + string.Join("||", secondClusterEncoded),
                 };
 
                 File.WriteAllLines(SettingsFilePath, lines, Encoding.UTF8);
@@ -313,10 +356,10 @@ namespace ExcelTool2016.data
         }
 
         public static int GetPriorityRank(
-    string itemName,
-    IList<string> priorityClusters,
-    bool showAndSortUnlistedGroup,
-    out bool isUnlisted)
+            string itemName,
+            IList<string> priorityClusters,
+            bool showAndSortUnlistedGroup,
+            out bool isUnlisted)
         {
             isUnlisted = false;
             int unlistedIndex = -1;
@@ -356,14 +399,13 @@ namespace ExcelTool2016.data
             return (priorityClusters?.Count ?? 0) + 100;
         }
 
-
-
         public static TongHopApplyResult ApplyToDestinationSheet(
             Excel.Application app,
             Excel.Worksheet wsSrc,
             int maxSrcRow,
             IList<string> selectedNames,
-            TongHopSettings settings)
+            TongHopSettings settings,
+            ISet<string> useSecondColNames = null)
         {
             if (app == null) throw new ArgumentNullException(nameof(app));
             if (wsSrc == null) throw new ArgumentNullException(nameof(wsSrc));
@@ -404,31 +446,43 @@ namespace ExcelTool2016.data
                 if (availableRows < neededRows)
                 {
                     int rowsToInsert = neededRows - availableRows;
+                    if (settings.MaxInsertRows > 0 && rowsToInsert > settings.MaxInsertRows)
+                        rowsToInsert = settings.MaxInsertRows;
+
                     int templateRowIdx = (footerRow > startRow) ? (footerRow - 1) : Math.Max(1, startRow - 1);
+                    int lastCopyCol = settings.MaxCopyCols > 0
+                        ? Math.Min(wsDst.Columns.Count, Math.Max(nameCol, settings.MaxCopyCols))
+                        : wsDst.Columns.Count;
 
                     for (int i = 0; i < rowsToInsert; i++)
                     {
                         int insertAt = footerRow + i;
-                        Excel.Range templateRow = (Excel.Range)wsDst.Rows[templateRowIdx];
                         Excel.Range targetInsertRow = (Excel.Range)wsDst.Rows[insertAt];
-
-                        templateRow.Copy();
                         targetInsertRow.Insert(Excel.XlInsertShiftDirection.xlShiftDown);
+
+                        Excel.Range srcCopyRange = wsDst.Range[wsDst.Cells[templateRowIdx, 1], wsDst.Cells[templateRowIdx, lastCopyCol]];
+                        Excel.Range dstPasteRange = wsDst.Range[wsDst.Cells[insertAt, 1], wsDst.Cells[insertAt, lastCopyCol]];
+                        srcCopyRange.Copy(dstPasteRange);
+
                         insertedCount++;
 
+                        ReleaseCom(dstPasteRange);
+                        ReleaseCom(srcCopyRange);
                         ReleaseCom(targetInsertRow);
-                        ReleaseCom(templateRow);
                     }
                     app.CutCopyMode = (Excel.XlCutCopyMode)0;
                 }
 
-                for (int i = 0; i < selectedNames.Count; i++)
+                int writableCount = Math.Min(selectedNames.Count, availableRows + insertedCount);
+                if (writableCount < 1) writableCount = selectedNames.Count;
+
+                for (int i = 0; i < writableCount; i++)
                 {
                     int r = startRow + i;
                     wsDst.Cells[r, nameCol].Value2 = selectedNames[i];
                 }
 
-                int endRow = startRow + selectedNames.Count - 1;
+                int endRow = startRow + writableCount - 1;
                 int formulaCount = 0;
                 int totalRow = endRow + 1;
 
@@ -439,12 +493,16 @@ namespace ExcelTool2016.data
 
                     for (int r = startRow; r <= endRow; r++)
                     {
+                        string itemName = selectedNames[r - startRow];
+                        bool useCol2ForThisItem = (useSecondColNames != null && useSecondColNames.Contains(itemName))
+                            || (useSecondColNames == null && !settings.ColDReferencesCol1);
+
                         string criteriaRef = $"{nameColLetter}{r}";
                         string formula1 = $"=SUMIF({srcSheetRef}!$B$2:$B${maxSrcRow},{criteriaRef},{srcSheetRef}!${srcSumCol1}$2:${srcSumCol1}${maxSrcRow})";
                         string formula2 = $"=SUMIF({srcSheetRef}!$B$2:$B${maxSrcRow},{criteriaRef},{srcSheetRef}!${srcSumCol2}$2:${srcSumCol2}${maxSrcRow})";
-                        string formulaD = settings.ColDReferencesCol1 ? $"={dstCol1}{r}" : $"={dstCol2}{r}";
+                        string formulaRef = useCol2ForThisItem ? $"={dstCol2}{r}" : $"={dstCol1}{r}";
 
-                        wsDst.Range[$"{refTargetCol}{r}"].Formula = formulaD;
+                        wsDst.Range[$"{refTargetCol}{r}"].Formula = formulaRef;
                         wsDst.Range[$"{dstCol1}{r}"].Formula = formula1;
                         wsDst.Range[$"{dstCol2}{r}"].Formula = formula2;
                         formulaCount++;
@@ -463,7 +521,7 @@ namespace ExcelTool2016.data
 
                 return new TongHopApplyResult
                 {
-                    WrittenNamesCount = selectedNames.Count,
+                    WrittenNamesCount = writableCount,
                     InsertedRowsCount = insertedCount,
                     FormulaRowsCount = formulaCount,
                     TotalRowIndex = totalRow
@@ -526,6 +584,7 @@ namespace ExcelTool2016.data
             }
             return columnName;
         }
+
         private static double ParseNumberToken(string token)
         {
             if (string.IsNullOrEmpty(token)) return double.MaxValue;
@@ -544,7 +603,6 @@ namespace ExcelTool2016.data
             if (a == null) return -1;
             if (b == null) return 1;
 
-            // Tách các cụm số (có thể kèm thập phân , hoặc .) và cụm ký tự
             var tokensA = Regex.Matches(a, @"\d+(?:[.,]\d+)?|[^\d.,]+|\S");
             var tokensB = Regex.Matches(b, @"\d+(?:[.,]\d+)?|[^\d.,]+|\S");
 
@@ -564,7 +622,6 @@ namespace ExcelTool2016.data
                     int cmpNum = va.CompareTo(vb);
                     if (cmpNum != 0) return cmpNum;
 
-                    // Nếu giá trị số bằng nhau (ví dụ 3 vs 3,0), ưu tiên chuỗi ngắn/rõ hơn
                     int cmpLen = ta.Length.CompareTo(tb.Length);
                     if (cmpLen != 0) return cmpLen;
                 }
@@ -579,10 +636,10 @@ namespace ExcelTool2016.data
         }
 
         public static List<string> SortItems(
-    IEnumerable<string> source,
-    int sortMode,
-    IList<string> priorityClusters,
-    bool showAndSortUnlistedGroup = true)
+            IEnumerable<string> source,
+            int sortMode,
+            IList<string> priorityClusters,
+            bool showAndSortUnlistedGroup = true)
         {
             List<string> list = source.ToList();
 
@@ -616,6 +673,7 @@ namespace ExcelTool2016.data
 
             return list;
         }
+
         private static Excel.Worksheet FindSheet(Excel.Workbook wb, string sheetName)
         {
             if (wb == null) return null;
