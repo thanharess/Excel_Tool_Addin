@@ -17,6 +17,8 @@ namespace ExcelTool2016.data
         public string DestCol2 { get; set; } = "K";
         public string SrcSumCol1 { get; set; } = "F";
         public string SrcSumCol2 { get; set; } = "I";
+        public string StopScanCol { get; set; } = "A";
+        public string StopMarkerText { get; set; } = "Ghi chú";
         public bool WriteFormulas { get; set; } = true;
         public bool WriteFooterSum { get; set; } = true;
         public bool ColDReferencesCol1 { get; set; } = true;
@@ -109,6 +111,12 @@ namespace ExcelTool2016.data
 
                 if (map.TryGetValue("SrcSumCol2", out string s2))
                     settings.SrcSumCol2 = SanitizeColumnLetter(s2, "I");
+
+                if (map.TryGetValue("StopScanCol", out string ssc))
+                    settings.StopScanCol = SanitizeColumnLetter(ssc, "A");
+
+                if (map.TryGetValue("StopMarkerText", out string smt))
+                    settings.StopMarkerText = string.IsNullOrWhiteSpace(smt) ? "Ghi chú" : smt.Trim();
 
                 if (map.TryGetValue("WriteFormulas", out string wf) && bool.TryParse(wf, out bool bWf))
                     settings.WriteFormulas = bWf;
@@ -220,6 +228,8 @@ namespace ExcelTool2016.data
                     "PriorityClusters=" + string.Join("||", clusters),
                     "SecondRefItems=" + string.Join("||", secondRefEncoded),
                     "SecondRefClusters=" + string.Join("||", secondClusterEncoded),
+                    "StopScanCol=" + SanitizeColumnLetter(settings.StopScanCol, "A"),
+                    "StopMarkerText=" + (string.IsNullOrWhiteSpace(settings.StopMarkerText) ? "Ghi chú" : settings.StopMarkerText.Trim()),
                 };
 
                 File.WriteAllLines(SettingsFilePath, lines, Encoding.UTF8);
@@ -400,12 +410,12 @@ namespace ExcelTool2016.data
         }
 
         public static TongHopApplyResult ApplyToDestinationSheet(
-            Excel.Application app,
-            Excel.Worksheet wsSrc,
-            int maxSrcRow,
-            IList<string> selectedNames,
-            TongHopSettings settings,
-            ISet<string> useSecondColNames = null)
+     Excel.Application app,
+     Excel.Worksheet wsSrc,
+     int maxSrcRow,
+     IList<string> selectedNames,
+     TongHopSettings settings,
+     ISet<string> useSecondColNames = null)
         {
             if (app == null) throw new ArgumentNullException(nameof(app));
             if (wsSrc == null) throw new ArgumentNullException(nameof(wsSrc));
@@ -438,25 +448,44 @@ namespace ExcelTool2016.data
                 int nameCol = startCell.Column;
                 ReleaseCom(startCell);
 
-                int footerRow = FindTableFooterRowFast(wsDst, startRow);
-                int availableRows = Math.Max(0, footerRow - startRow);
+                int lastCopyCol = settings.MaxCopyCols > 0
+                    ? Math.Min(wsDst.Columns.Count, Math.Max(nameCol, settings.MaxCopyCols))
+                    : wsDst.Columns.Count;
+
+                // Chụp trước dữ liệu / công thức của hàng chọn đầu tiên (startRow)
+                Excel.Range firstRowSourceRange = wsDst.Range[wsDst.Cells[startRow, 1], wsDst.Cells[startRow, lastCopyCol]];
+                object[,] firstRowFormulas = firstRowSourceRange.Formula as object[,];
+                object[,] firstRowValues = firstRowSourceRange.Value2 as object[,];
+
+                int stopRow = FindStopRowFromStart(wsDst, startRow, settings.StopScanCol, settings.StopMarkerText);
+                int slotRows = Math.Max(0, stopRow - startRow);
                 int neededRows = selectedNames.Count;
                 int insertedCount = 0;
 
-                if (availableRows < neededRows)
+                if (neededRows < slotRows)
                 {
-                    int rowsToInsert = neededRows - availableRows;
+                    // Xóa các hàng dư thừa ngay trước dòng dừng để kéo điểm dừng lên sát dữ liệu mới
+                    int deleteFrom = startRow + neededRows;
+                    int deleteTo = stopRow - 1;
+                    if (deleteTo >= deleteFrom)
+                    {
+                        Excel.Range delRange = wsDst.Range[$"{deleteFrom}:{deleteTo}"];
+                        delRange.Delete(Excel.XlDeleteShiftDirection.xlShiftUp);
+                        ReleaseCom(delRange);
+                        stopRow -= (deleteTo - deleteFrom + 1);
+                    }
+                }
+                else if (neededRows > slotRows)
+                {
+                    int rowsToInsert = neededRows - slotRows;
                     if (settings.MaxInsertRows > 0 && rowsToInsert > settings.MaxInsertRows)
                         rowsToInsert = settings.MaxInsertRows;
 
-                    int templateRowIdx = (footerRow > startRow) ? (footerRow - 1) : Math.Max(1, startRow - 1);
-                    int lastCopyCol = settings.MaxCopyCols > 0
-                        ? Math.Min(wsDst.Columns.Count, Math.Max(nameCol, settings.MaxCopyCols))
-                        : wsDst.Columns.Count;
+                    int templateRowIdx = (stopRow > startRow) ? (stopRow - 1) : Math.Max(1, startRow - 1);
 
                     for (int i = 0; i < rowsToInsert; i++)
                     {
-                        int insertAt = footerRow + i;
+                        int insertAt = stopRow + i;
                         Excel.Range targetInsertRow = (Excel.Range)wsDst.Rows[insertAt];
                         targetInsertRow.Insert(Excel.XlInsertShiftDirection.xlShiftDown);
 
@@ -471,11 +500,28 @@ namespace ExcelTool2016.data
                         ReleaseCom(targetInsertRow);
                     }
                     app.CutCopyMode = (Excel.XlCutCopyMode)0;
+                    stopRow += insertedCount;
                 }
 
-                int writableCount = Math.Min(selectedNames.Count, availableRows + insertedCount);
+                int maxAllowedRows = Math.Max(1, stopRow - startRow);
+                int writableCount = Math.Min(neededRows, maxAllowedRows);
                 if (writableCount < 1) writableCount = selectedNames.Count;
 
+                // Bước 1: Copy chuẩn như Excel từ hàng chọn đầu tiên (startRow) xuống các hàng còn lại
+                // Excel sẽ tự tịnh tiến công thức theo từng dòng và giữ nguyên định dạng/chữ/số
+                Excel.Range baseTemplateRange = wsDst.Range[wsDst.Cells[startRow, 1], wsDst.Cells[startRow, lastCopyCol]];
+                for (int i = 1; i < writableCount; i++)
+                {
+                    int curRow = startRow + i;
+                    Excel.Range dstRowRange = wsDst.Range[wsDst.Cells[curRow, 1], wsDst.Cells[curRow, lastCopyCol]];
+                    baseTemplateRange.Copy(dstRowRange);
+                    ReleaseCom(dstRowRange);
+                }
+                app.CutCopyMode = (Excel.XlCutCopyMode)0;
+                ReleaseCom(baseTemplateRange);
+                ReleaseCom(firstRowSourceRange);
+
+                // Bước 2: Điền tên vật tư và ghi công thức tổng hợp vào đúng các cột mục tiêu
                 for (int i = 0; i < writableCount; i++)
                 {
                     int r = startRow + i;
@@ -536,7 +582,31 @@ namespace ExcelTool2016.data
                 ReleaseCom(wb);
             }
         }
+        private static int FindStopRowFromStart(Excel.Worksheet ws, int startRow, string stopColLetter, string stopMarker)
+        {
+            int colIdx = ws.Columns[SanitizeColumnLetter(stopColLetter, "A")].Column;
+            int lastUsed = ws.Cells[ws.Rows.Count, colIdx].End(Excel.XlDirection.xlUp).Row;
+            int scanEnd = Math.Max(startRow, Math.Min(lastUsed + 50, startRow + 5000));
+            string target = (stopMarker ?? string.Empty).Trim();
 
+            if (string.IsNullOrEmpty(target))
+                return Math.Max(startRow + 1, lastUsed + 1);
+
+            object[,] arr = ws.Range[ws.Cells[startRow, colIdx], ws.Cells[scanEnd, colIdx]].Value2 as object[,];
+            int total = scanEnd - startRow + 1;
+
+            for (int i = 1; i <= total; i++)
+            {
+                string cellVal = (arr != null && arr[i, 1] != null) ? arr[i, 1].ToString().Trim() : string.Empty;
+                if (cellVal.Equals(target, StringComparison.OrdinalIgnoreCase) ||
+                    cellVal.IndexOf(target, StringComparison.OrdinalIgnoreCase) >= 0)
+                {
+                    return startRow + i - 1;
+                }
+            }
+
+            return Math.Max(startRow + 1, lastUsed + 1);
+        }
         private static int FindTableFooterRowFast(Excel.Worksheet ws, int startRow)
         {
             int lastA = ws.Cells[ws.Rows.Count, "A"].End(Excel.XlDirection.xlUp).Row;

@@ -67,7 +67,8 @@ namespace ExcelTool2016.data
         private static readonly Color C_TextMuted = Color.FromArgb(107, 114, 128);
         private static readonly Color C_FormBg = Color.FromArgb(249, 250, 251);
         private static readonly Color C_White = Color.White;
-        private static readonly Color C_UncheckedRowBg = Color.FromArgb(254, 226, 226); // Đỏ nhạt (#FEE2E2)
+        private static readonly Color C_UncheckedRowBg = Color.FromArgb(254, 226, 226);
+
         private readonly Excel.Application app;
         private readonly Excel.Worksheet wsSrc;
         private readonly List<string> baseUniqueNames;
@@ -381,6 +382,7 @@ namespace ExcelTool2016.data
             dgvItems.Rows.RemoveAt(idx);
             dgvItems.Rows.Insert(targetIdx, sel, name, col2);
             dgvItems.Rows[targetIdx].Height = 26;
+            UpdateRowHighlight(targetIdx);
             dgvItems.ClearSelection();
             dgvItems.Rows[targetIdx].Selected = true;
             dgvItems.CurrentCell = dgvItems.Rows[targetIdx].Cells[1];
@@ -412,6 +414,7 @@ namespace ExcelTool2016.data
                 }
             }
         }
+
         private void UpdateRowHighlight(int rowIndex)
         {
             if (dgvItems == null || rowIndex < 0 || rowIndex >= dgvItems.Rows.Count) return;
@@ -422,7 +425,7 @@ namespace ExcelTool2016.data
             if (!isSelected)
             {
                 style.BackColor = C_UncheckedRowBg;
-                style.ForeColor = Color.FromArgb(127, 29, 29); // Đỏ sẫm dễ đọc trên nền đỏ nhạt
+                style.ForeColor = Color.FromArgb(127, 29, 29);
             }
             else
             {
@@ -430,6 +433,7 @@ namespace ExcelTool2016.data
                 style.ForeColor = C_Text;
             }
         }
+
         private void ApplyClusterSecondColToSet()
         {
             var secondClusters = new HashSet<string>(
@@ -529,9 +533,11 @@ namespace ExcelTool2016.data
             string s1 = TongHopVatTuService.SanitizeColumnLetter(settings.SrcSumCol1, "F");
             string s2 = TongHopVatTuService.SanitizeColumnLetter(settings.SrcSumCol2, "I");
             string refCol = TongHopVatTuService.SanitizeColumnLetter(settings.RefTargetCol, "D");
+            string stopCol = TongHopVatTuService.SanitizeColumnLetter(settings.StopScanCol, "A");
+            string stopMarker = string.IsNullOrWhiteSpace(settings.StopMarkerText) ? "Ghi chú" : settings.StopMarkerText.Trim();
             string sumText = settings.WriteFooterSum ? "Có SUM dưới" : "Không SUM";
 
-            var extras = new List<string>();
+            var extras = new List<string> { $"Dừng@{stopCol}: \"{stopMarker}\"" };
             if (settings.MaxInsertRows > 0) extras.Add($"Max dòng: {settings.MaxInsertRows}");
             if (settings.MaxCopyCols > 0) extras.Add($"Max cột: {settings.MaxCopyCols}");
             int c2ItemCount = secondColSet?.Count ?? 0;
@@ -639,6 +645,7 @@ namespace ExcelTool2016.data
                 dgvItems.Rows.RemoveAt(idx);
                 dgvItems.Rows.Insert(idx - 1, sel, name, col2);
                 dgvItems.Rows[idx - 1].Height = 26;
+                UpdateRowHighlight(idx - 1);
                 dgvItems.CurrentCell = dgvItems.Rows[idx - 1].Cells[1];
                 isPopulatingGrid = false;
             }
@@ -658,6 +665,7 @@ namespace ExcelTool2016.data
                 dgvItems.Rows.RemoveAt(idx);
                 dgvItems.Rows.Insert(idx + 1, sel, name, col2);
                 dgvItems.Rows[idx + 1].Height = 26;
+                UpdateRowHighlight(idx + 1);
                 dgvItems.CurrentCell = dgvItems.Rows[idx + 1].Cells[1];
                 isPopulatingGrid = false;
             }
@@ -669,6 +677,7 @@ namespace ExcelTool2016.data
             for (int i = 0; i < dgvItems.Rows.Count; i++)
             {
                 dgvItems.Rows[i].Cells[0].Value = check;
+                UpdateRowHighlight(i);
             }
             isPopulatingGrid = false;
             UpdateCount();
@@ -784,6 +793,8 @@ namespace ExcelTool2016.data
         private TextBox txtSrcCol2;
         private TextBox txtMaxInsertRows;
         private TextBox txtMaxCopyCols;
+        private TextBox txtStopScanCol;
+        private TextBox txtStopMarkerText;
         private CheckBox chkWriteFormulas;
         private CheckBox chkWriteFooterSum;
 
@@ -796,7 +807,7 @@ namespace ExcelTool2016.data
             FormBorderStyle = FormBorderStyle.FixedDialog;
             MaximizeBox = false;
             MinimizeBox = false;
-            ClientSize = new Size(580, 530);
+            ClientSize = new Size(580, 565);
             Font = new Font("Segoe UI", 9.75F);
             BackColor = Color.FromArgb(249, 250, 251);
 
@@ -998,10 +1009,40 @@ namespace ExcelTool2016.data
                 Font = new Font("Segoe UI", 9.75F, FontStyle.Bold)
             };
 
+            var lblStopCol = new Label
+            {
+                Text = "Cột rà dừng (VD: A):",
+                Location = new Point(18, 396),
+                AutoSize = true
+            };
+
+            txtStopScanCol = new TextBox
+            {
+                Location = new Point(168, 393),
+                Width = 42,
+                Text = TongHopVatTuService.SanitizeColumnLetter(settings.StopScanCol, "A"),
+                TextAlign = HorizontalAlignment.Center,
+                Font = new Font("Segoe UI", 9.75F, FontStyle.Bold)
+            };
+
+            var lblStopVal = new Label
+            {
+                Text = "Giá trị dừng:",
+                Location = new Point(226, 396),
+                AutoSize = true
+            };
+
+            txtStopMarkerText = new TextBox
+            {
+                Location = new Point(316, 393),
+                Width = 246,
+                Text = string.IsNullOrWhiteSpace(settings.StopMarkerText) ? "Ghi chú" : settings.StopMarkerText
+            };
+
             var btnSave = new Button
             {
                 Text = "Lưu cài đặt",
-                Location = new Point(320, 472),
+                Location = new Point(320, 508),
                 Size = new Size(130, 36),
                 BackColor = Color.FromArgb(37, 99, 235),
                 ForeColor = Color.White,
@@ -1014,7 +1055,7 @@ namespace ExcelTool2016.data
             var btnCancel = new Button
             {
                 Text = "Hủy",
-                Location = new Point(460, 472),
+                Location = new Point(460, 508),
                 Size = new Size(102, 36)
             };
             btnCancel.Click += (s, e) => { DialogResult = DialogResult.Cancel; Close(); };
@@ -1025,6 +1066,7 @@ namespace ExcelTool2016.data
                 lblRefCol, txtRefTargetCol, lblColD, cbColDRef,
                 grpType1, grpType2, chkWriteFormulas, chkWriteFooterSum,
                 lblMaxInsert, txtMaxInsertRows, lblMaxCols, txtMaxCopyCols,
+                lblStopCol, txtStopScanCol, lblStopVal, txtStopMarkerText,
                 btnSave, btnCancel
             });
         }
@@ -1062,6 +1104,8 @@ namespace ExcelTool2016.data
             settings.WriteFooterSum = chkWriteFooterSum.Checked;
             settings.MaxInsertRows = maxIns;
             settings.MaxCopyCols = maxCols;
+            settings.StopScanCol = TongHopVatTuService.SanitizeColumnLetter(txtStopScanCol.Text, "A");
+            settings.StopMarkerText = string.IsNullOrWhiteSpace(txtStopMarkerText.Text) ? "Ghi chú" : txtStopMarkerText.Text.Trim();
 
             DialogResult = DialogResult.OK;
             Close();
@@ -1403,7 +1447,7 @@ namespace ExcelTool2016.data
             btnBottom.Enabled = !blockUnlisted;
             btnRemove.Enabled = !(selIdx >= 0 && selIdx == unlistedIdx);
         }
-     
+
         private void MoveSelectedToIndex(int targetIdx)
         {
             int idx = GetSelectedRowIndex();
