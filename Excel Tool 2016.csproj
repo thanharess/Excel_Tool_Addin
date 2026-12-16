@@ -194,6 +194,8 @@
     <Compile Include="Add-in\Change\NumberToWords\NumberToTextCommand.cs" />
     <Compile Include="Add-in\Change\NumberToWords\NumberToWords.cs" />
     <Compile Include="Add-in\Data\Loc_chu.cs" />
+    <Compile Include="Add-in\Data\THVT\THVL_AUTO.cs" />
+    <Compile Include="Add-in\Data\THVT\TongHopVatTuWorkflowForm.cs" />
     <Compile Include="Add-in\Range\Gan_Data_linh_hoat\Gan_DataForm.cs">
       <SubType>Form</SubType>
     </Compile>

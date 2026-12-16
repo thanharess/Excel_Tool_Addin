@@ -23,6 +23,7 @@ namespace ExcelTool2016
         private NumberToTextCommand numberToTextCommand; 
         private AutoSumSelectionCommand autoSumSelectionCommand;
         private Gan_Data_linh_HoatCommand gan_Data_linh_HoatCommand;
+        private TongHopVatTuWorkflowCommand tongHopVatTuWorkflowCommand;
         private void ExcelTool2016_Tool_ribbon_Load(object sender, RibbonUIEventArgs e)
         {
             InitializeCommands();
@@ -70,7 +71,10 @@ namespace ExcelTool2016
             gan_Data_linh_HoatCommand.Execute();
         }
 
-
+        private void btnthvtcl_Click(object sender, RibbonControlEventArgs e)
+        {
+            tongHopVatTuWorkflowCommand.Execute();
+        }
 
 
         private void InitializeCommands()
@@ -90,8 +94,9 @@ namespace ExcelTool2016
             numberToTextCommand = new NumberToTextCommand(excelApplication);
             autoSumSelectionCommand = new AutoSumSelectionCommand(excelApplication);
             gan_Data_linh_HoatCommand = new Gan_Data_linh_HoatCommand(excelApplication);
+            tongHopVatTuWorkflowCommand = new TongHopVatTuWorkflowCommand(excelApplication);
         }
 
-        
+       
     }
 }
