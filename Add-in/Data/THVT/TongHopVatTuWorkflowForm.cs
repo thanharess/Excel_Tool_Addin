@@ -29,11 +29,7 @@ namespace ExcelTool2016.data
 
                 if (targetRange == null || wsSrc == null)
                 {
-                    MessageBox.Show(
-    "Nội dung cảnh báo...",
-    "Thông báo",
-    MessageBoxButtons.OK,
-    MessageBoxIcon.Warning);
+                    MessageBox.Show(    "Cần chọn cột, vùng dữ liệu cột chứa tên cần tổng hợp dữ liệu",    "Thông báo",    MessageBoxButtons.OK,    MessageBoxIcon.Warning);
                     return;
                 }
 
@@ -43,11 +39,7 @@ namespace ExcelTool2016.data
 
                 if (uniqueNames.Count == 0)
                 {
-                    MessageBox.Show(
-    "Nội dung thông báo...",
-    "Thông báo",
-    MessageBoxButtons.OK,
-    MessageBoxIcon.Information);
+                    MessageBox.Show(    "Nội dung thông báo...",    "Thông báo",    MessageBoxButtons.OK,    MessageBoxIcon.Information);
                     return;
                 }
 
@@ -111,7 +103,7 @@ namespace ExcelTool2016.data
                 StringComparer.Ordinal);
             ApplyClusterSecondColToSet();
 
-            Text = "Tổng Hợp Vật Tư (B1 → B2 → B3)";
+            Text = "Tổng Hợp Vật Tư Con Lăn";
             StartPosition = FormStartPosition.CenterScreen;
             FormBorderStyle = FormBorderStyle.Sizable;
             MaximizeBox = false;
@@ -130,7 +122,7 @@ namespace ExcelTool2016.data
 
             var lblTitle = new Label
             {
-                Text = "Lọc tên không trùng, chèn dòng & ghi SUMIF",
+                Text = "TỔNG HỢP VẬT TƯ CON LĂN TỰ ĐỘNG",
                 Font = new Font("Segoe UI", 15.5F, FontStyle.Bold),
                 ForeColor = C_Text,
                 AutoSize = true,
@@ -148,7 +140,7 @@ namespace ExcelTool2016.data
 
             var grpB1 = new GroupBox
             {
-                Text = "B1 — Lọc tên, sắp xếp & cài đặt",
+                Text = "Lọc tên, sắp xếp, cài đặt",
                 Location = new Point(marginLeft, 68),
                 Size = new Size(contentWidth, 88),
                 Anchor = AnchorStyles.Top | AnchorStyles.Left | AnchorStyles.Right,
@@ -157,7 +149,7 @@ namespace ExcelTool2016.data
 
             chkSkipGroupHeader = new CheckBox
             {
-                Text = "Bỏ qua dòng tiêu đề nhóm (VD: \"1, Con lăn...\", \"2, Con lăn...\")",
+                Text = "Bỏ qua dòng tiêu đề, khoảng trắng (VD: \"1, Con lăn...\", \"2, Con lăn...\")",
                 Checked = this.settings.SkipGroupHeader,
                 Location = new Point(15, 22),
                 AutoSize = true,
@@ -181,7 +173,7 @@ namespace ExcelTool2016.data
             };
             cbSort.Items.AddRange(new object[]
             {
-                "Theo cụm ưu tiên & sort tên",
+                "Theo cụm ưu tiên",
                 "Giữ thứ tự gốc",
                 "Tên A - Z",
                 "Tên Z - A"
@@ -189,13 +181,19 @@ namespace ExcelTool2016.data
             cbSort.SelectedIndex = Math.Max(0, Math.Min(3, this.settings.SortMode));
             cbSort.SelectedIndexChanged += (s, e) => { this.settings.SortMode = cbSort.SelectedIndex; RefreshList(); };
 
-            var btnManageClusters = MakeFlatButton("Quản lý ưu tiên...", 155, C_SecondaryBg, C_SecondaryFg, C_SecondaryBgHv);
-            btnManageClusters.Location = new Point(328, 48);
+            Color clusterBg = Color.FromArgb(59, 130, 246);      // Xanh dương vừa
+            Color clusterHover = Color.FromArgb(37, 99, 235);    // Xanh dương đậm khi rê chuột
+
+            Color settingsBg = Color.FromArgb(71, 85, 105);      // Xám xanh đậm
+            Color settingsHover = Color.FromArgb(51, 65, 85);    // Xám xanh sẫm khi rê chuột
+
+            var btnManageClusters = MakeFlatButton("Xắp xếp, chọn cột dữ liệu", 180, clusterBg, Color.White, clusterHover);
+            btnManageClusters.Location = new Point(330, 48);
             btnManageClusters.Height = 29;
             btnManageClusters.Click += BtnManageClusters_Click;
 
-            var btnOpenSettings = MakeFlatButton("Cài đặt chèn & SUMIF...", 185, C_SecondaryBg, C_SecondaryFg, C_SecondaryBgHv);
-            btnOpenSettings.Location = new Point(492, 48);
+            var btnOpenSettings = MakeFlatButton("Cài đặt", 100, settingsBg, Color.White, settingsHover);
+            btnOpenSettings.Location = new Point(520, 48);
             btnOpenSettings.Height = 29;
             btnOpenSettings.Click += BtnOpenSettings_Click;
 
@@ -203,7 +201,7 @@ namespace ExcelTool2016.data
 
             var lblList = new Label
             {
-                Text = "Danh sách tên vật tư không trùng (Chỉ ghi các mục được tích, không tự thêm dữ liệu):",
+                Text = "Danh sách tên vật tư không trùng (Chỉ ghi các mục được tích chọn):",
                 Location = new Point(marginLeft, 164),
                 AutoSize = true,
                 ForeColor = C_Text,
@@ -230,6 +228,7 @@ namespace ExcelTool2016.data
                 GridColor = Color.FromArgb(229, 231, 235),
                 Font = new Font("Segoe UI", 10F),
                 RowTemplate = { Height = 26 }
+
             };
             dgvItems.EnableHeadersVisualStyles = false;
             dgvItems.ColumnHeadersDefaultCellStyle = new DataGridViewCellStyle
@@ -238,6 +237,7 @@ namespace ExcelTool2016.data
                 ForeColor = C_Text,
                 Font = new Font("Segoe UI", 9F, FontStyle.Bold),
                 Alignment = DataGridViewContentAlignment.MiddleCenter
+
             };
 
             var colSelect = new DataGridViewCheckBoxColumn
@@ -260,7 +260,7 @@ namespace ExcelTool2016.data
             var colUseSecond = new DataGridViewCheckBoxColumn
             {
                 Name = "UseCol2",
-                HeaderText = "Cột 2",
+                HeaderText = "Theo m",
                 Width = 58,
                 ThreeState = false,
                 FalseValue = false,
@@ -305,8 +305,12 @@ namespace ExcelTool2016.data
                 Font = new Font("Segoe UI", 10F, FontStyle.Bold)
             };
 
-            var btnPickStartOutside = MakeFlatButton("Chọn ô đầu...", 125, C_SecondaryBg, C_SecondaryFg, C_SecondaryBgHv);
-            btnPickStartOutside.Location = new Point(marginLeft + contentWidth - 125, 474);
+            Color bgCustom = Color.FromArgb(16, 120, 200);    // Màu nền chính (xanh dương)
+            Color hoverCustom = Color.FromArgb(5, 150, 105);  // Màu khi rê chuột vào (xanh ngọc)
+            Color fgCustom = Color.White;                     // Màu chữ
+
+            var btnPickStartOutside = MakeFlatButton("Chọn ô đầu ra", 130, bgCustom, fgCustom, hoverCustom);
+            btnPickStartOutside.Location = new Point(marginLeft + contentWidth - 130, 474);
             btnPickStartOutside.Height = 30;
             btnPickStartOutside.Anchor = AnchorStyles.Bottom | AnchorStyles.Right;
             btnPickStartOutside.Click += BtnPickStart_Click;
@@ -321,7 +325,7 @@ namespace ExcelTool2016.data
                 Font = new Font("Segoe UI", 8.5F, FontStyle.Italic)
             };
 
-            var btnExecute = MakeFlatButton("CHẠY XỬ LÝ (CHÈN DÒNG, ĐIỀN TÊN & GHI SUMIF)", contentWidth, C_Primary, C_White, C_PrimaryHover);
+            var btnExecute = MakeFlatButton("CHẠY XỬ LÝ (CHÈN DÒNG, ĐIỀN TÊN)", contentWidth, C_Primary, C_White, C_PrimaryHover);
             btnExecute.Location = new Point(marginLeft, 514);
             btnExecute.Height = 38;
             btnExecute.Anchor = AnchorStyles.Bottom | AnchorStyles.Left | AnchorStyles.Right;
@@ -482,7 +486,7 @@ namespace ExcelTool2016.data
             if (settings.MaxInsertRows > 0) extras.Add($"Max dòng: {settings.MaxInsertRows}");
             if (settings.MaxCopyCols > 0) extras.Add($"Max cột: {settings.MaxCopyCols}");
             int c2ItemCount = secondColSet?.Count ?? 0;
-            if (c2ItemCount > 0) extras.Add($"Cột 2: {c2ItemCount} mục");
+            if (c2ItemCount > 0) extras.Add($"Theo m: {c2ItemCount} mục");
 
             string extraStr = extras.Count > 0 ? "  |  " + string.Join(" | ", extras) : "";
 
@@ -500,7 +504,7 @@ namespace ExcelTool2016.data
                 {
                     TongHopVatTuService.SaveSettings(settings);
                     UpdateConfigSummary();
-                    SetStatus("Đã lưu cài đặt chèn dòng và cột SUMIF.", false);
+                    SetStatus("Đã lưu cài đặt chèn dòng và cột.", false);
                 }
                 this.TopMost = true;
                 this.Activate();
@@ -522,7 +526,7 @@ namespace ExcelTool2016.data
                 (clusters, checkedClusters, showUnlisted) =>
                 {
                     SyncFromClusterManager(clusters, checkedClusters, showUnlisted);
-                    SetStatus("Đã đồng bộ tích cột 2 sang bảng chính.", false);
+                    SetStatus("Đã đồng bộ tích cột (theo m) sang bảng chính.", false);
                 }))
             {
                 this.TopMost = false;
@@ -530,7 +534,7 @@ namespace ExcelTool2016.data
                 {
                     SyncFromClusterManager(mgr.ResultClusters, mgr.ResultSecondRefClusters, mgr.ShowAndSortUnlistedGroup);
                     cbSort.SelectedIndex = 0;
-                    SetStatus("Đã lưu danh sách ưu tiên và đồng bộ tích cột 2.", false);
+                    SetStatus("Đã lưu danh sách ưu tiên và đồng bộ tích cột (theo m).", false);
                 }
                 this.TopMost = true;
                 this.Activate();
@@ -675,7 +679,7 @@ namespace ExcelTool2016.data
                     : "";
 
                 MessageBox.Show(
-                    $"Hoàn tất!\n- Đã điền: {result.WrittenNamesCount} tên vật tư\n- Chèn thêm: {result.InsertedRowsCount} hàng\n- Ghi công thức SUMIF: {result.FormulaRowsCount} dòng{sumInfo}{capWarning}",
+                    $"Hoàn tất!\n- Đã điền: {result.WrittenNamesCount} tên vật tư\n- Chèn thêm: {result.InsertedRowsCount} hàng\n- Ghi công thức: {result.FormulaRowsCount} dòng{sumInfo}{capWarning}",
                     "Thành công",
                     MessageBoxButtons.OK,
                     MessageBoxIcon.Information);
@@ -737,7 +741,7 @@ namespace ExcelTool2016.data
         {
             this.settings = settings;
 
-            Text = "Cài Đặt Chèn Dòng & Cột SUMIF";
+            Text = "Cài Đặt Chèn Dòng và Cột";
             StartPosition = FormStartPosition.CenterParent;
             FormBorderStyle = FormBorderStyle.FixedDialog;
             MaximizeBox = false;
@@ -898,7 +902,7 @@ namespace ExcelTool2016.data
 
             chkWriteFormulas = new CheckBox
             {
-                Text = "Ghi công thức SUMIF cho các cột đã chọn từ dòng đầu đến dòng cuối",
+                Text = "Ghi công thức cho các cột đã chọn từ dòng đầu đến dòng cuối",
                 Checked = settings.WriteFormulas,
                 Location = new Point(18, 264),
                 AutoSize = true
@@ -1056,7 +1060,7 @@ namespace ExcelTool2016.data
 
             var lblDesc = new Label
             {
-                Text = "Tích cột 2 (theo mét) cho từng cụm. Các mục cùng cụm gom cạnh nhau & sort tên:",
+                Text = "Tích cột (theo m) cho từng cụm. Các mục cùng cụm gom cạnh nhau:",
                 Location = new Point(listLeft, 14),
                 Size = new Size(548, 24),
                 ForeColor = Color.FromArgb(31, 41, 55),
@@ -1105,7 +1109,7 @@ namespace ExcelTool2016.data
             var colClusterName = new DataGridViewTextBoxColumn
             {
                 Name = "ClusterName",
-                HeaderText = "Cụm từ ưu tiên",
+                HeaderText = "Bảng sắp xếp tên theo cụm từ",
                 ReadOnly = true,
                 AutoSizeMode = DataGridViewAutoSizeColumnMode.Fill,
                 DefaultCellStyle = new DataGridViewCellStyle { Alignment = DataGridViewContentAlignment.MiddleLeft }
@@ -1113,7 +1117,7 @@ namespace ExcelTool2016.data
             var colClusterCol2 = new DataGridViewCheckBoxColumn
             {
                 Name = "ClusterCol2",
-                HeaderText = "Cột 2",
+                HeaderText = "Theo m",
                 Width = 60,
                 AutoSizeMode = DataGridViewAutoSizeColumnMode.None,
                 ThreeState = false,
@@ -1182,7 +1186,7 @@ namespace ExcelTool2016.data
 
             var btnAdd = new Button
             {
-                Text = "+ Thêm cụm",
+                Text = "+ Cụm từ",
                 Location = new Point(listLeft + txtNewCluster.Width + 6, 427),
                 Size = new Size(110, 32),
                 Font = new Font("Segoe UI", 9.25F, FontStyle.Bold)
@@ -1207,7 +1211,7 @@ namespace ExcelTool2016.data
 
             var btnSave = new Button
             {
-                Text = "Áp dụng & Lưu",
+                Text = "Áp dụng và Lưu",
                 Location = new Point(315, 492),
                 Size = new Size(145, 36),
                 BackColor = Color.FromArgb(37, 99, 235),
