@@ -9,6 +9,22 @@ using ExcelTool2016.Commands;
 
 namespace ExcelTool2016.data
 {
+    internal static class FixedUi
+    {
+        public static Font CreateFont(float pixelSize, FontStyle style = FontStyle.Regular)
+        {
+            return new Font("Segoe UI", pixelSize, style, GraphicsUnit.Pixel);
+        }
+
+        public static float GetDpiScale()
+        {
+            using (var g = Graphics.FromHwnd(IntPtr.Zero))
+            {
+                return g.DpiX / 96f;
+            }
+        }
+    }
+
     public sealed class TongHopVatTuWorkflowCommand : ExcelCommandBase
     {
         private readonly Excel.Application app;
@@ -76,6 +92,11 @@ namespace ExcelTool2016.data
         private readonly TongHopSettings settings;
         private readonly HashSet<string> secondColSet;
 
+        // Scale riêng cho vùng dữ liệu (DataGridView)
+        private readonly float dataDpiScale;
+        private readonly int dataRowHeight;
+        private readonly int dataHeaderHeight;
+
         private CheckBox chkSkipGroupHeader;
         private ComboBox cbSort;
         private DataGridView dgvItems;
@@ -106,6 +127,14 @@ namespace ExcelTool2016.data
                 StringComparer.Ordinal);
             ApplyClusterSecondColToSet();
 
+            dataDpiScale = Math.Max(1f, FixedUi.GetDpiScale());
+            dataRowHeight = (int)Math.Round(26 * dataDpiScale);
+            dataHeaderHeight = (int)Math.Round(26 * dataDpiScale);
+
+            // Cố định form + menu, không cho WinForms tự scale theo màn hình
+            AutoScaleMode = AutoScaleMode.None;
+            Font = FixedUi.CreateFont(13F);
+
             Text = "Tổng Hợp Vật Tư Con Lăn";
             StartPosition = FormStartPosition.CenterScreen;
             FormBorderStyle = FormBorderStyle.Sizable;
@@ -113,10 +142,8 @@ namespace ExcelTool2016.data
             MinimizeBox = false;
             ClientSize = new Size(740, 625);
             MinimumSize = new Size(680, 540);
-            Font = new Font("Segoe UI", 9.75F);
             BackColor = C_FormBg;
             TopMost = true;
-            AutoScaleMode = AutoScaleMode.Font;
 
             int marginLeft = 22;
             int contentWidth = 696;
@@ -126,7 +153,7 @@ namespace ExcelTool2016.data
             var lblTitle = new Label
             {
                 Text = "TỔNG HỢP VẬT TƯ CON LĂN TỰ ĐỘNG",
-                Font = new Font("Segoe UI", 15.5F, FontStyle.Bold),
+                Font = FixedUi.CreateFont(21F, FontStyle.Bold),
                 ForeColor = C_Text,
                 AutoSize = true,
                 Location = new Point(marginLeft, 12)
@@ -135,7 +162,7 @@ namespace ExcelTool2016.data
             var lblSubTitle = new Label
             {
                 Text = $"Sheet nguồn: {wsSrc.Name}  |  MaxRow: {maxSrcRow}",
-                Font = new Font("Segoe UI", 9F),
+                Font = FixedUi.CreateFont(12F),
                 ForeColor = C_TextMuted,
                 AutoSize = true,
                 Location = new Point(marginLeft + 2, 44)
@@ -190,7 +217,7 @@ namespace ExcelTool2016.data
             Color settingsBg = Color.FromArgb(71, 85, 105);
             Color settingsHover = Color.FromArgb(51, 65, 85);
 
-            var btnManageClusters = MakeFlatButton("Xắp xếp, chọn cột dữ liệu", 180, clusterBg, Color.White, clusterHover);
+            var btnManageClusters = MakeFlatButton("Sắp xếp, chọn cột dữ liệu", 180, clusterBg, Color.White, clusterHover);
             btnManageClusters.Location = new Point(330, 48);
             btnManageClusters.Height = 29;
             btnManageClusters.Click += BtnManageClusters_Click;
@@ -208,7 +235,7 @@ namespace ExcelTool2016.data
                 Location = new Point(marginLeft, 164),
                 AutoSize = true,
                 ForeColor = C_Text,
-                Font = new Font("Segoe UI", 9.75F, FontStyle.Bold)
+                Font = FixedUi.CreateFont(13F, FontStyle.Bold)
             };
 
             dgvItems = new DataGridView
@@ -222,22 +249,24 @@ namespace ExcelTool2016.data
                 AllowUserToResizeRows = false,
                 RowHeadersVisible = false,
                 ColumnHeadersVisible = true,
-                ColumnHeadersHeight = 26,
+                ColumnHeadersHeight = dataHeaderHeight,
                 ColumnHeadersHeightSizeMode = DataGridViewColumnHeadersHeightSizeMode.DisableResizing,
                 MultiSelect = false,
                 SelectionMode = DataGridViewSelectionMode.FullRowSelect,
                 BorderStyle = BorderStyle.FixedSingle,
                 BackgroundColor = C_White,
                 GridColor = Color.FromArgb(229, 231, 235),
-                Font = new Font("Segoe UI", 10F),
-                RowTemplate = { Height = 26 }
+
+                // Vùng data được scale theo DPI màn hình
+                Font = FixedUi.CreateFont(13.5F * dataDpiScale),
+                RowTemplate = { Height = dataRowHeight }
             };
             dgvItems.EnableHeadersVisualStyles = false;
             dgvItems.ColumnHeadersDefaultCellStyle = new DataGridViewCellStyle
             {
                 BackColor = C_SecondaryBg,
                 ForeColor = C_Text,
-                Font = new Font("Segoe UI", 9F, FontStyle.Bold),
+                Font = FixedUi.CreateFont(12F * dataDpiScale, FontStyle.Bold),
                 Alignment = DataGridViewContentAlignment.MiddleCenter
             };
 
@@ -245,7 +274,7 @@ namespace ExcelTool2016.data
             {
                 Name = "SelectItem",
                 HeaderText = "Chọn",
-                Width = 48,
+                Width = (int)Math.Round(48 * dataDpiScale),
                 ThreeState = false,
                 FalseValue = false,
                 TrueValue = true
@@ -262,7 +291,7 @@ namespace ExcelTool2016.data
             {
                 Name = "UseCol2",
                 HeaderText = "Theo m",
-                Width = 58,
+                Width = (int)Math.Round(58 * dataDpiScale),
                 ThreeState = false,
                 FalseValue = false,
                 TrueValue = true
@@ -313,7 +342,7 @@ namespace ExcelTool2016.data
                 Anchor = AnchorStyles.Bottom | AnchorStyles.Left,
                 AutoSize = true,
                 ForeColor = C_Primary,
-                Font = new Font("Segoe UI", 10F, FontStyle.Bold)
+                Font = FixedUi.CreateFont(13.5F, FontStyle.Bold)
             };
 
             Color bgCustom = Color.FromArgb(16, 120, 200);
@@ -333,7 +362,7 @@ namespace ExcelTool2016.data
                 Size = new Size(contentWidth - 135, 36),
                 Anchor = AnchorStyles.Bottom | AnchorStyles.Left | AnchorStyles.Right,
                 ForeColor = C_TextMuted,
-                Font = new Font("Segoe UI", 8.5F, FontStyle.Italic)
+                Font = FixedUi.CreateFont(11.5F, FontStyle.Italic)
             };
 
             var btnExecute = MakeFlatButton("CHẠY XỬ LÝ (CHÈN DÒNG, ĐIỀN TÊN)", contentWidth, C_Primary, C_White, C_PrimaryHover);
@@ -348,7 +377,7 @@ namespace ExcelTool2016.data
                 Height = 28,
                 TextAlign = ContentAlignment.MiddleLeft,
                 Padding = new Padding(marginLeft, 0, marginLeft, 0),
-                Font = new Font("Segoe UI", 9F),
+                Font = FixedUi.CreateFont(12F),
                 ForeColor = C_TextMuted,
                 Text = ""
             };
@@ -381,7 +410,7 @@ namespace ExcelTool2016.data
 
             dgvItems.Rows.RemoveAt(idx);
             dgvItems.Rows.Insert(targetIdx, sel, name, col2);
-            dgvItems.Rows[targetIdx].Height = 26;
+            dgvItems.Rows[targetIdx].Height = dataRowHeight;
             UpdateRowHighlight(targetIdx);
             dgvItems.ClearSelection();
             dgvItems.Rows[targetIdx].Selected = true;
@@ -624,7 +653,7 @@ namespace ExcelTool2016.data
                 bool isSelected = !uncheckedSet.Contains(item);
                 bool isCol2 = secondColSet.Contains(item);
                 int rowIdx = dgvItems.Rows.Add(isSelected, item, isCol2);
-                dgvItems.Rows[rowIdx].Height = 26;
+                dgvItems.Rows[rowIdx].Height = dataRowHeight;
                 UpdateRowHighlight(rowIdx);
             }
             isPopulatingGrid = false;
@@ -644,7 +673,7 @@ namespace ExcelTool2016.data
 
                 dgvItems.Rows.RemoveAt(idx);
                 dgvItems.Rows.Insert(idx - 1, sel, name, col2);
-                dgvItems.Rows[idx - 1].Height = 26;
+                dgvItems.Rows[idx - 1].Height = dataRowHeight;
                 UpdateRowHighlight(idx - 1);
                 dgvItems.CurrentCell = dgvItems.Rows[idx - 1].Cells[1];
                 isPopulatingGrid = false;
@@ -664,7 +693,7 @@ namespace ExcelTool2016.data
 
                 dgvItems.Rows.RemoveAt(idx);
                 dgvItems.Rows.Insert(idx + 1, sel, name, col2);
-                dgvItems.Rows[idx + 1].Height = 26;
+                dgvItems.Rows[idx + 1].Height = dataRowHeight;
                 UpdateRowHighlight(idx + 1);
                 dgvItems.CurrentCell = dgvItems.Rows[idx + 1].Cells[1];
                 isPopulatingGrid = false;
@@ -769,7 +798,7 @@ namespace ExcelTool2016.data
                 FlatStyle = FlatStyle.Flat,
                 BackColor = bg,
                 ForeColor = fg,
-                Font = new Font("Segoe UI", 9.5F, FontStyle.Bold),
+                Font = FixedUi.CreateFont(12.5F, FontStyle.Bold),
                 Cursor = Cursors.Hand
             };
             btn.FlatAppearance.BorderSize = 0;
@@ -802,13 +831,15 @@ namespace ExcelTool2016.data
         {
             this.settings = settings;
 
+            AutoScaleMode = AutoScaleMode.None;
+            Font = FixedUi.CreateFont(13F);
+
             Text = "Cài Đặt Chèn Dòng và Cột";
             StartPosition = FormStartPosition.CenterParent;
             FormBorderStyle = FormBorderStyle.FixedDialog;
             MaximizeBox = false;
             MinimizeBox = false;
             ClientSize = new Size(580, 565);
-            Font = new Font("Segoe UI", 9.75F);
             BackColor = Color.FromArgb(249, 250, 251);
 
             var lblStart = new Label
@@ -824,7 +855,7 @@ namespace ExcelTool2016.data
                 Width = 72,
                 Text = settings.StartCellAddress,
                 TextAlign = HorizontalAlignment.Center,
-                Font = new Font("Segoe UI", 10F, FontStyle.Bold)
+                Font = FixedUi.CreateFont(13.5F, FontStyle.Bold)
             };
 
             var lblSheet = new Label
@@ -854,7 +885,7 @@ namespace ExcelTool2016.data
                 Width = 40,
                 Text = TongHopVatTuService.SanitizeColumnLetter(settings.RefTargetCol, "D"),
                 TextAlign = HorizontalAlignment.Center,
-                Font = new Font("Segoe UI", 9.75F, FontStyle.Bold)
+                Font = FixedUi.CreateFont(13F, FontStyle.Bold)
             };
 
             var lblColD = new Label
@@ -878,7 +909,7 @@ namespace ExcelTool2016.data
                 Text = "1 > số lượng,mm",
                 Location = new Point(18, 102),
                 Size = new Size(544, 68),
-                Font = new Font("Segoe UI", 9.5F, FontStyle.Bold)
+                Font = FixedUi.CreateFont(12.5F, FontStyle.Bold)
             };
 
             var lblDst1 = new Label
@@ -886,7 +917,7 @@ namespace ExcelTool2016.data
                 Text = "Cột đích:",
                 Location = new Point(14, 30),
                 AutoSize = true,
-                Font = new Font("Segoe UI", 9.5F, FontStyle.Regular)
+                Font = FixedUi.CreateFont(12.5F)
             };
 
             txtDstCol1 = new TextBox
@@ -895,7 +926,7 @@ namespace ExcelTool2016.data
                 Width = 48,
                 Text = settings.DestCol1,
                 TextAlign = HorizontalAlignment.Center,
-                Font = new Font("Segoe UI", 9.75F, FontStyle.Bold)
+                Font = FixedUi.CreateFont(13F, FontStyle.Bold)
             };
 
             var lblSrc1 = new Label
@@ -903,7 +934,7 @@ namespace ExcelTool2016.data
                 Text = "Cột nguồn lấy dữ liệu tổng hợp:",
                 Location = new Point(142, 30),
                 AutoSize = true,
-                Font = new Font("Segoe UI", 9.5F, FontStyle.Regular)
+                Font = FixedUi.CreateFont(12.5F)
             };
 
             txtSrcCol1 = new TextBox
@@ -912,7 +943,7 @@ namespace ExcelTool2016.data
                 Width = 48,
                 Text = settings.SrcSumCol1,
                 TextAlign = HorizontalAlignment.Center,
-                Font = new Font("Segoe UI", 9.75F, FontStyle.Bold)
+                Font = FixedUi.CreateFont(13F, FontStyle.Bold)
             };
 
             grpType1.Controls.AddRange(new Control[] { lblDst1, txtDstCol1, lblSrc1, txtSrcCol1 });
@@ -922,7 +953,7 @@ namespace ExcelTool2016.data
                 Text = "2 > theo mét",
                 Location = new Point(18, 180),
                 Size = new Size(544, 68),
-                Font = new Font("Segoe UI", 9.5F, FontStyle.Bold)
+                Font = FixedUi.CreateFont(12.5F, FontStyle.Bold)
             };
 
             var lblDst2 = new Label
@@ -930,7 +961,7 @@ namespace ExcelTool2016.data
                 Text = "Cột đích:",
                 Location = new Point(14, 30),
                 AutoSize = true,
-                Font = new Font("Segoe UI", 9.5F, FontStyle.Regular)
+                Font = FixedUi.CreateFont(12.5F)
             };
 
             txtDstCol2 = new TextBox
@@ -939,7 +970,7 @@ namespace ExcelTool2016.data
                 Width = 48,
                 Text = settings.DestCol2,
                 TextAlign = HorizontalAlignment.Center,
-                Font = new Font("Segoe UI", 9.75F, FontStyle.Bold)
+                Font = FixedUi.CreateFont(13F, FontStyle.Bold)
             };
 
             var lblSrc2 = new Label
@@ -947,7 +978,7 @@ namespace ExcelTool2016.data
                 Text = "Cột nguồn lấy dữ liệu tổng hợp:",
                 Location = new Point(142, 30),
                 AutoSize = true,
-                Font = new Font("Segoe UI", 9.5F, FontStyle.Regular)
+                Font = FixedUi.CreateFont(12.5F)
             };
 
             txtSrcCol2 = new TextBox
@@ -956,7 +987,7 @@ namespace ExcelTool2016.data
                 Width = 48,
                 Text = settings.SrcSumCol2,
                 TextAlign = HorizontalAlignment.Center,
-                Font = new Font("Segoe UI", 9.75F, FontStyle.Bold)
+                Font = FixedUi.CreateFont(13F, FontStyle.Bold)
             };
 
             grpType2.Controls.AddRange(new Control[] { lblDst2, txtDstCol2, lblSrc2, txtSrcCol2 });
@@ -990,7 +1021,7 @@ namespace ExcelTool2016.data
                 Width = 72,
                 Text = Math.Max(0, settings.MaxInsertRows).ToString(),
                 TextAlign = HorizontalAlignment.Center,
-                Font = new Font("Segoe UI", 9.75F, FontStyle.Bold)
+                Font = FixedUi.CreateFont(13F, FontStyle.Bold)
             };
 
             var lblMaxCols = new Label
@@ -1006,7 +1037,7 @@ namespace ExcelTool2016.data
                 Width = 72,
                 Text = Math.Max(0, settings.MaxCopyCols).ToString(),
                 TextAlign = HorizontalAlignment.Center,
-                Font = new Font("Segoe UI", 9.75F, FontStyle.Bold)
+                Font = FixedUi.CreateFont(13F, FontStyle.Bold)
             };
 
             var lblStopCol = new Label
@@ -1022,7 +1053,7 @@ namespace ExcelTool2016.data
                 Width = 42,
                 Text = TongHopVatTuService.SanitizeColumnLetter(settings.StopScanCol, "A"),
                 TextAlign = HorizontalAlignment.Center,
-                Font = new Font("Segoe UI", 9.75F, FontStyle.Bold)
+                Font = FixedUi.CreateFont(13F, FontStyle.Bold)
             };
 
             var lblStopVal = new Label
@@ -1047,7 +1078,7 @@ namespace ExcelTool2016.data
                 BackColor = Color.FromArgb(37, 99, 235),
                 ForeColor = Color.White,
                 FlatStyle = FlatStyle.Flat,
-                Font = new Font("Segoe UI", 9.5F, FontStyle.Bold)
+                Font = FixedUi.CreateFont(12.5F, FontStyle.Bold)
             };
             btnSave.FlatAppearance.BorderSize = 0;
             btnSave.Click += BtnSave_Click;
@@ -1138,6 +1169,9 @@ namespace ExcelTool2016.data
         {
             this.onSyncToMain = onSyncToMain;
 
+            AutoScaleMode = AutoScaleMode.None;
+            Font = FixedUi.CreateFont(13F);
+
             var initialSecondSet = new HashSet<string>(
                 initialSecondRefClusters ?? Enumerable.Empty<string>(),
                 StringComparer.OrdinalIgnoreCase);
@@ -1148,7 +1182,6 @@ namespace ExcelTool2016.data
             MaximizeBox = false;
             MinimizeBox = false;
             ClientSize = new Size(585, 555);
-            Font = new Font("Segoe UI", 9.75F);
             BackColor = Color.FromArgb(249, 250, 251);
 
             int listLeft = 18;
@@ -1161,7 +1194,7 @@ namespace ExcelTool2016.data
                 Location = new Point(listLeft, 14),
                 Size = new Size(548, 24),
                 ForeColor = Color.FromArgb(31, 41, 55),
-                Font = new Font("Segoe UI", 9.25F, FontStyle.Bold)
+                Font = FixedUi.CreateFont(12.5F, FontStyle.Bold)
             };
 
             chkShowUnlistedGroup = new CheckBox
@@ -1191,7 +1224,7 @@ namespace ExcelTool2016.data
                 BorderStyle = BorderStyle.FixedSingle,
                 BackgroundColor = Color.White,
                 GridColor = Color.FromArgb(229, 231, 235),
-                Font = new Font("Segoe UI", 10F),
+                Font = FixedUi.CreateFont(13.5F),
                 RowTemplate = { Height = 26 }
             };
             dgvClusters.EnableHeadersVisualStyles = false;
@@ -1199,7 +1232,7 @@ namespace ExcelTool2016.data
             {
                 BackColor = Color.FromArgb(243, 244, 246),
                 ForeColor = Color.FromArgb(31, 41, 55),
-                Font = new Font("Segoe UI", 9F, FontStyle.Bold),
+                Font = FixedUi.CreateFont(12F, FontStyle.Bold),
                 Alignment = DataGridViewContentAlignment.MiddleCenter
             };
 
@@ -1295,7 +1328,7 @@ namespace ExcelTool2016.data
                 Location = new Point(btnLeft, 282),
                 Size = new Size(145, 44),
                 ForeColor = Color.FromArgb(31, 41, 55),
-                Font = new Font("Segoe UI", 9F, FontStyle.Bold)
+                Font = FixedUi.CreateFont(12F, FontStyle.Bold)
             };
             chkAutoSyncToMain.CheckedChanged += (s, e) =>
             {
@@ -1308,7 +1341,7 @@ namespace ExcelTool2016.data
                 Location = new Point(listLeft, 428),
                 Width = gridWidth - 116,
                 Height = 30,
-                Font = new Font("Segoe UI", 9.75F)
+                Font = FixedUi.CreateFont(13F)
             };
 
             var btnAdd = new Button
@@ -1316,7 +1349,7 @@ namespace ExcelTool2016.data
                 Text = "+ Cụm từ",
                 Location = new Point(listLeft + txtNewCluster.Width + 6, 427),
                 Size = new Size(110, 32),
-                Font = new Font("Segoe UI", 9.25F, FontStyle.Bold)
+                Font = FixedUi.CreateFont(12.5F, FontStyle.Bold)
             };
             btnAdd.Click += (s, e) =>
             {
@@ -1345,7 +1378,7 @@ namespace ExcelTool2016.data
                 BackColor = Color.FromArgb(37, 99, 235),
                 ForeColor = Color.White,
                 FlatStyle = FlatStyle.Flat,
-                Font = new Font("Segoe UI", 9.5F, FontStyle.Bold)
+                Font = FixedUi.CreateFont(12.5F, FontStyle.Bold)
             };
             btnSave.FlatAppearance.BorderSize = 0;
             btnSave.Click += (s, e) =>
@@ -1363,7 +1396,7 @@ namespace ExcelTool2016.data
                 Text = "Hủy",
                 Location = new Point(470, 492),
                 Size = new Size(97, 36),
-                Font = new Font("Segoe UI", 9.5F)
+                Font = FixedUi.CreateFont(12.5F)
             };
             btnCancel.Click += (s, e) => { DialogResult = DialogResult.Cancel; Close(); };
 

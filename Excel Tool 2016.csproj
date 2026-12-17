@@ -221,7 +221,9 @@
     <Compile Include="Add-in\Text\Change_Upper_leter.cs">
       <SubType>Code</SubType>
     </Compile>
-    <None Include="Add-in\ExcelTool2016_TemporaryKey.pfx" />
+    <None Include="Add-in\Data\THVT\OLD\THVT old.rar" />
+    <None Include="Add-in\Data\THVT\OLD\THVL_AUTO.old" />
+    <None Include="Add-in\Data\THVT\OLD\TongHopVatTuWorkflowForm.old" />
     <None Include="Add-in\Text\ThisAddIn.Designer.xml">
       <DependentUpon>Change_Upper_leter.cs</DependentUpon>
     </None>
@@ -252,6 +254,7 @@
       <AutoGen>True</AutoGen>
       <DependentUpon>Resources.resx</DependentUpon>
     </Compile>
+    <None Include="Excel Tool 2016_7_TemporaryKey.pfx" />
     <None Include="Properties\Settings.settings">
       <Generator>SettingsSingleFileGenerator</Generator>
       <LastGenOutput>Settings.Designer.cs</LastGenOutput>
@@ -277,10 +280,10 @@
     <SignManifests>true</SignManifests>
   </PropertyGroup>
   <PropertyGroup>
-    <ManifestKeyFile>ExcelTool2016_TemporaryKey.pfx</ManifestKeyFile>
+    <ManifestKeyFile>Excel Tool 2016_7_TemporaryKey.pfx</ManifestKeyFile>
   </PropertyGroup>
   <PropertyGroup>
-    <ManifestCertificateThumbprint>E5A48A1BE537A6F7158B6D5E5459B9DA5016EF06</ManifestCertificateThumbprint>
+    <ManifestCertificateThumbprint>DD51739CF6F48001B198E94431C091EF815CC057</ManifestCertificateThumbprint>
   </PropertyGroup>
   <Import Project="$(MSBuildToolsPath)\Microsoft.CSharp.targets" />
   <!-- Include additional build rules for an Office application add-in. -->
