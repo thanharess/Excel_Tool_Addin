@@ -255,6 +255,7 @@
       <DependentUpon>Resources.resx</DependentUpon>
     </Compile>
     <None Include="Excel Tool 2016_7_TemporaryKey.pfx" />
+    <None Include="Excel Tool 2016_TemporaryKey.pfx" />
     <None Include="Properties\Settings.settings">
       <Generator>SettingsSingleFileGenerator</Generator>
       <LastGenOutput>Settings.Designer.cs</LastGenOutput>
@@ -280,10 +281,10 @@
     <SignManifests>true</SignManifests>
   </PropertyGroup>
   <PropertyGroup>
-    <ManifestKeyFile>Excel Tool 2016_7_TemporaryKey.pfx</ManifestKeyFile>
+    <ManifestKeyFile>Excel Tool 2016_TemporaryKey.pfx</ManifestKeyFile>
   </PropertyGroup>
   <PropertyGroup>
-    <ManifestCertificateThumbprint>DD51739CF6F48001B198E94431C091EF815CC057</ManifestCertificateThumbprint>
+    <ManifestCertificateThumbprint>83FAE46350F6662EB106817C41E38D5BD8E5F9BC</ManifestCertificateThumbprint>
   </PropertyGroup>
   <Import Project="$(MSBuildToolsPath)\Microsoft.CSharp.targets" />
   <!-- Include additional build rules for an Office application add-in. -->

@@ -140,8 +140,8 @@ namespace ExcelTool2016.data
             FormBorderStyle = FormBorderStyle.Sizable;
             MaximizeBox = false;
             MinimizeBox = false;
-            ClientSize = new Size(740, 625);
-            MinimumSize = new Size(680, 540);
+            ClientSize = new Size(740, 630); // 625 -> 630 để đủ chỗ thở phía dưới
+            MinimumSize = new Size(680, 410); // hạ min height để form thu gọn được khi ít mục
             BackColor = C_FormBg;
             TopMost = true;
 
@@ -241,7 +241,7 @@ namespace ExcelTool2016.data
             dgvItems = new DataGridView
             {
                 Location = new Point(marginLeft, 190),
-                Size = new Size(gridWidth, 240),
+                Size = new Size(gridWidth, 285),//chỉnh form dataGridView cao thấp
                 Anchor = AnchorStyles.Top | AnchorStyles.Bottom | AnchorStyles.Left | AnchorStyles.Right,
                 AllowUserToAddRows = false,
                 AllowUserToDeleteRows = false,
@@ -326,19 +326,19 @@ namespace ExcelTool2016.data
             btnMoveBottom.Click += (s, e) => MoveItemToIndex(dgvItems.Rows.Count - 1);
 
             var btnCheckAll = MakeFlatButton("Chọn tất cả", 115, C_SecondaryBg, C_SecondaryFg, C_SecondaryBgHv);
-            btnCheckAll.Location = new Point(marginLeft, 439);
+            btnCheckAll.Location = new Point(marginLeft, 487);
             btnCheckAll.Anchor = AnchorStyles.Bottom | AnchorStyles.Left;
             btnCheckAll.Click += (s, e) => SetAllSelected(true);
 
             var btnUncheckAll = MakeFlatButton("Bỏ chọn", 115, C_SecondaryBg, C_SecondaryFg, C_SecondaryBgHv);
-            btnUncheckAll.Location = new Point(marginLeft + 125, 439);
+            btnUncheckAll.Location = new Point(marginLeft + 125, 487);
             btnUncheckAll.Anchor = AnchorStyles.Bottom | AnchorStyles.Left;
             btnUncheckAll.Click += (s, e) => SetAllSelected(false);
 
             lblCount = new Label
             {
                 Text = "0 mục được chọn",
-                Location = new Point(marginLeft + 255, 447),
+                Location = new Point(marginLeft + 255, 495),
                 Anchor = AnchorStyles.Bottom | AnchorStyles.Left,
                 AutoSize = true,
                 ForeColor = C_Primary,
@@ -350,7 +350,7 @@ namespace ExcelTool2016.data
             Color fgCustom = Color.White;
 
             var btnPickStartOutside = MakeFlatButton("Chọn ô đầu ra", 130, bgCustom, fgCustom, hoverCustom);
-            btnPickStartOutside.Location = new Point(marginLeft + contentWidth - 130, 474);
+            btnPickStartOutside.Location = new Point(marginLeft + contentWidth - 130, 534); // 522 -> 534
             btnPickStartOutside.Height = 30;
             btnPickStartOutside.Anchor = AnchorStyles.Bottom | AnchorStyles.Right;
             btnPickStartOutside.Click += BtnPickStart_Click;
@@ -358,7 +358,7 @@ namespace ExcelTool2016.data
             lblConfigSummary = new Label
             {
                 Text = "",
-                Location = new Point(marginLeft, 471),
+                Location = new Point(marginLeft, 531), // 519 -> 531 (cách đáy nút trên ~10px)
                 Size = new Size(contentWidth - 135, 36),
                 Anchor = AnchorStyles.Bottom | AnchorStyles.Left | AnchorStyles.Right,
                 ForeColor = C_TextMuted,
@@ -366,7 +366,7 @@ namespace ExcelTool2016.data
             };
 
             var btnExecute = MakeFlatButton("CHẠY XỬ LÝ (CHÈN DÒNG, ĐIỀN TÊN)", contentWidth, C_Primary, C_White, C_PrimaryHover);
-            btnExecute.Location = new Point(marginLeft, 514);
+            btnExecute.Location = new Point(marginLeft, 575); 
             btnExecute.Height = 38;
             btnExecute.Anchor = AnchorStyles.Bottom | AnchorStyles.Left | AnchorStyles.Right;
             btnExecute.Click += BtnExecute_Click;
@@ -374,7 +374,7 @@ namespace ExcelTool2016.data
             statusLabel = new Label
             {
                 Dock = DockStyle.Bottom,
-                Height = 28,
+                Height = 18,
                 TextAlign = ContentAlignment.MiddleLeft,
                 Padding = new Padding(marginLeft, 0, marginLeft, 0),
                 Font = FixedUi.CreateFont(12F),
