@@ -33,6 +33,7 @@
             this.E_Data = this.Factory.CreateRibbonGroup();
             this.btnUniqueText = this.Factory.CreateRibbonButton();
             this.btnthvtcl = this.Factory.CreateRibbonButton();
+            this.btnbtvtcl = this.Factory.CreateRibbonButton();
             this.E_Change = this.Factory.CreateRibbonGroup();
             this.btnNumberToText = this.Factory.CreateRibbonButton();
             this.ACaculater = this.Factory.CreateRibbonGroup();
@@ -106,6 +107,7 @@
             // 
             this.E_Data.Items.Add(this.btnUniqueText);
             this.E_Data.Items.Add(this.btnthvtcl);
+            this.E_Data.Items.Add(this.btnbtvtcl);
             this.E_Data.Label = "Data";
             this.E_Data.Name = "E_Data";
             // 
@@ -120,6 +122,12 @@
             this.btnthvtcl.Label = "Auto THVT CL";
             this.btnthvtcl.Name = "btnthvtcl";
             this.btnthvtcl.Click += new Microsoft.Office.Tools.Ribbon.RibbonControlEventHandler(this.btnthvtcl_Click);
+            // 
+            // btnbtvtcl
+            // 
+            this.btnbtvtcl.Label = "BTVT CL";
+            this.btnbtvtcl.Name = "btnbtvtcl";
+            this.btnbtvtcl.Click += new Microsoft.Office.Tools.Ribbon.RibbonControlEventHandler(this.btnbtvtcl_Click);
             // 
             // E_Change
             // 
@@ -209,6 +217,7 @@
         internal Microsoft.Office.Tools.Ribbon.RibbonButton btnSumAuto;
         internal Microsoft.Office.Tools.Ribbon.RibbonButton btngandatalinhhoat;
         internal Microsoft.Office.Tools.Ribbon.RibbonButton btnthvtcl;
+        internal Microsoft.Office.Tools.Ribbon.RibbonButton btnbtvtcl;
     }
 }
 

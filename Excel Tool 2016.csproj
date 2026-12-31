@@ -194,6 +194,22 @@
     <Compile Include="Add-in\Change\NumberToWords\NumberToTextCommand.cs" />
     <Compile Include="Add-in\Change\NumberToWords\NumberToWords.cs" />
     <Compile Include="Add-in\Data\Loc_chu.cs" />
+    <Compile Include="Add-in\Data\THVT\BTVT theo BG\AutoBtvtFillDataForm.cs">
+      <SubType>Form</SubType>
+    </Compile>
+    <Compile Include="Add-in\Data\THVT\BTVT theo BG\AutoBtvtService.cs" />
+    <Compile Include="Add-in\Data\THVT\BTVT theo BG\AutoBtvtService.Step5.cs" />
+    <Compile Include="Add-in\Data\THVT\BTVT theo BG\AutoBtvtSettings.cs" />
+    <Compile Include="Add-in\Data\THVT\BTVT theo BG\AutoBtvtSettingsForm.cs">
+      <SubType>Form</SubType>
+    </Compile>
+    <Compile Include="Add-in\Data\THVT\BTVT theo BG\AutoBtvtStep5SettingsForm.cs">
+      <SubType>Form</SubType>
+    </Compile>
+    <Compile Include="Add-in\Data\THVT\BTVT theo BG\AutoBtvtWorkflowCommand.cs" />
+    <Compile Include="Add-in\Data\THVT\BTVT theo BG\AutoBtvtWorkflowForm.cs">
+      <SubType>Form</SubType>
+    </Compile>
     <Compile Include="Add-in\Data\THVT\THVL_AUTO.cs" />
     <Compile Include="Add-in\Data\THVT\TongHopVatTuWorkflowForm.cs" />
     <Compile Include="Add-in\Range\Gan_Data_linh_hoat\Gan_DataForm.cs">
@@ -214,6 +230,18 @@
     <Compile Include="ThisAddIn.Designer.cs">
       <DependentUpon>ThisAddIn.Designer.xml</DependentUpon>
     </Compile>
+    <EmbeddedResource Include="Add-in\Data\THVT\BTVT theo BG\AutoBtvtFillDataForm.resx">
+      <DependentUpon>AutoBtvtFillDataForm.cs</DependentUpon>
+    </EmbeddedResource>
+    <EmbeddedResource Include="Add-in\Data\THVT\BTVT theo BG\AutoBtvtSettingsForm.resx">
+      <DependentUpon>AutoBtvtSettingsForm.cs</DependentUpon>
+    </EmbeddedResource>
+    <EmbeddedResource Include="Add-in\Data\THVT\BTVT theo BG\AutoBtvtStep5SettingsForm.resx">
+      <DependentUpon>AutoBtvtStep5SettingsForm.cs</DependentUpon>
+    </EmbeddedResource>
+    <EmbeddedResource Include="Add-in\Data\THVT\BTVT theo BG\AutoBtvtWorkflowForm.resx">
+      <DependentUpon>AutoBtvtWorkflowForm.cs</DependentUpon>
+    </EmbeddedResource>
     <EmbeddedResource Include="Add-in\Exel2016_Tool_Ribbon.resx">
       <DependentUpon>Exel2016_Tool_Ribbon.cs</DependentUpon>
     </EmbeddedResource>
@@ -254,7 +282,6 @@
       <AutoGen>True</AutoGen>
       <DependentUpon>Resources.resx</DependentUpon>
     </Compile>
-    <None Include="Excel Tool 2016_7_TemporaryKey.pfx" />
     <None Include="Excel Tool 2016_TemporaryKey.pfx" />
     <None Include="Properties\Settings.settings">
       <Generator>SettingsSingleFileGenerator</Generator>
