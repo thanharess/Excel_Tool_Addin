@@ -116,22 +116,41 @@ namespace ExcelTool2016.data
             };
             btnReload.Click += (s, e) => LoadGrid();
 
-            // ===== NÚT ĐÓNG MỚI — vị trí khoanh đỏ, đóng cả chuỗi =====
-            var btnClose = new Button
+            // ===== NÚT QUAY VỀ FORM CHÍNH (mới) =====
+            var btnBack = new Button
             {
-                Text = "Đóng",
+                Text = "Quay về form chính",
+                Location = new Point(372, 476),
+                Size = new Size(160, 34),
+                BackColor = Color.FromArgb(5, 150, 105),
+                ForeColor = Color.White,
+                FlatStyle = FlatStyle.Flat,
+                Font = FixedUi.CreateFont(11.5F, FontStyle.Bold),
+                Cursor = Cursors.Hand
+            };
+            btnBack.FlatAppearance.BorderSize = 0;
+            btnBack.Click += (s, e) =>
+            {
+                // Chỉ đóng form Bước 5 → quay về form chính
+                this.DialogResult = DialogResult.OK;
+                this.Close();
+            };
+
+            // ===== Nút ĐÓNG — đóng cả chuỗi =====
+            var btnCloseAll = new Button
+            {
+                Text = "Đóng (thoát)",
                 Location = new Point(540, 476),
                 Size = new Size(140, 34),
                 BackColor = Color.FromArgb(107, 114, 128),
                 ForeColor = Color.White,
                 FlatStyle = FlatStyle.Flat,
-                Font = FixedUi.CreateFont(12F, FontStyle.Bold),
+                Font = FixedUi.CreateFont(11.5F, FontStyle.Bold),
                 Cursor = Cursors.Hand
             };
-            btnClose.FlatAppearance.BorderSize = 0;
-            btnClose.Click += (s, e) =>
+            btnCloseAll.FlatAppearance.BorderSize = 0;
+            btnCloseAll.Click += (s, e) =>
             {
-                // Báo cho form cha biết cần đóng cả chuỗi
                 this.DialogResult = DialogResult.Abort;
                 this.Close();
             };
@@ -150,10 +169,9 @@ namespace ExcelTool2016.data
             btnApply.FlatAppearance.BorderSize = 0;
             btnApply.Click += BtnApply_Click;
 
-            // Đã bỏ nút Đóng cũ ở (986, 476); thay bằng nút Đóng ở giữa
             Controls.AddRange(new Control[]
             {
-                lblInfo, dgv, btnSettings, btnReload, btnClose, btnApply
+                lblInfo, dgv, btnSettings, btnReload, btnBack, btnCloseAll, btnApply
             });
         }
 
@@ -237,6 +255,24 @@ namespace ExcelTool2016.data
                 System.Globalization.NumberStyles.Any,
                 System.Globalization.CultureInfo.InvariantCulture, out double v);
             return v;
+        }
+
+        private void InitializeComponent()
+        {
+            this.SuspendLayout();
+            // 
+            // AutoBtvtFillDataForm
+            // 
+            this.ClientSize = new System.Drawing.Size(284, 261);
+            this.Name = "AutoBtvtFillDataForm";
+            this.Load += new System.EventHandler(this.AutoBtvtFillDataForm_Load);
+            this.ResumeLayout(false);
+
+        }
+
+        private void AutoBtvtFillDataForm_Load(object sender, EventArgs e)
+        {
+
         }
     }
 }

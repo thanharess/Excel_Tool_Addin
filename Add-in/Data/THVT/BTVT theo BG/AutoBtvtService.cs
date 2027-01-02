@@ -412,13 +412,45 @@ namespace ExcelTool2016.data
             {
                 if (!string.IsNullOrWhiteSpace(filePath) && File.Exists(filePath))
                 {
+                    // Nếu đã mở sẵn → dùng luôn
                     foreach (Excel.Workbook w in app.Workbooks)
                         if (string.Equals(w.FullName, filePath, StringComparison.OrdinalIgnoreCase))
                         { wb = w; break; }
+
                     if (wb == null)
                     {
-                        wb = app.Workbooks.Open(filePath, ReadOnly: true);
-                        opened = true;
+                        // Mở ẩn để không nhấp nháy
+                        bool oldScreen = app.ScreenUpdating;
+                        bool oldAlerts = app.DisplayAlerts;
+                        app.ScreenUpdating = false;
+                        app.DisplayAlerts = false;
+                        try
+                        {
+                            wb = app.Workbooks.Open(filePath, UpdateLinks: 0, ReadOnly: true, AddToMru: false);
+                            opened = true;
+
+                            try
+                            {
+                                foreach (Excel.Window win in wb.Windows)
+                                    win.Visible = false;
+                            }
+                            catch { }
+
+                            // Đưa ActiveWorkbook về file gốc (nếu có)
+                            try
+                            {
+                                if (app.ActiveWorkbook == null || app.ActiveWorkbook == wb)
+                                {
+                                    // Không làm gì đặc biệt — Excel sẽ tự chọn file khác
+                                }
+                            }
+                            catch { }
+                        }
+                        finally
+                        {
+                            app.ScreenUpdating = oldScreen;
+                            app.DisplayAlerts = oldAlerts;
+                        }
                     }
                 }
                 else wb = app.ActiveWorkbook;
