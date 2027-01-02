@@ -156,7 +156,6 @@ namespace ExcelTool2016.data
             btnUncheckAll.Height = 30;
             btnUncheckAll.Click += (s, e) => SetAllSelected(false);
 
-            // ===== Grid — height 430 =====
             dgvItems = new DataGridView
             {
                 Location = new Point(marginLeft, 100),
@@ -224,7 +223,6 @@ namespace ExcelTool2016.data
             };
             dgvItems.CellValueChanged += DgvItems_CellValueChanged;
 
-            // ===== Hàng File đích (y=538) — nút Chọn file... neo phải =====
             int yFileRow = 538;
 
             var lblDestFile = new Label
@@ -240,7 +238,7 @@ namespace ExcelTool2016.data
             txtDestFile = new TextBox
             {
                 Location = new Point(marginLeft + 220, yFileRow),
-                Width = contentWidth - 220 - 95 - 8,   // fills up to button
+                Width = contentWidth - 220 - 95 - 8,
                 Font = FixedUi.CreateFont(12F),
                 Text = settings.DestFilePath ?? "",
                 Anchor = AnchorStyles.Bottom | AnchorStyles.Left | AnchorStyles.Right
@@ -263,7 +261,6 @@ namespace ExcelTool2016.data
             btnPickDestFile.Anchor = AnchorStyles.Bottom | AnchorStyles.Right;
             btnPickDestFile.Click += (s, e) => PickDestFile();
 
-            // ===== Hàng Sheet đích + Ô bắt đầu ghi (y=572) =====
             int yRow2 = 572;
 
             var lblDestSheet = new Label
@@ -305,7 +302,6 @@ namespace ExcelTool2016.data
             btnLoadDestSheets.Anchor = AnchorStyles.Bottom | AnchorStyles.Left;
             btnLoadDestSheets.Click += (s, e) => LoadDestSheets();
 
-            // Ô bắt đầu ghi — bên phải Nạp sheet đích
             var lblDestStart = new Label
             {
                 Text = "Ô bắt đầu ghi:",
@@ -343,7 +339,6 @@ namespace ExcelTool2016.data
             btnPickDestStart.Anchor = AnchorStyles.Bottom | AnchorStyles.Left;
             btnPickDestStart.Click += (s, e) => PickDestStartCell();
 
-            // ===== Row 3: lblCount + Xóa hết dữ liệu sheet đích (right-aligned) =====
             int yRow3 = 606;
             int btnW = 210;
             int gap = 8;
@@ -366,7 +361,6 @@ namespace ExcelTool2016.data
             btnClearDest.Anchor = AnchorStyles.Bottom | AnchorStyles.Right;
             btnClearDest.Click += BtnClearDestSheet_Click;
 
-            // ===== Row 4: 3 nút cuối cùng kích thước 210 =====
             int yButtons = 638;
 
             var btnExecute = MakeFlatButton("CHẠY BƯỚC 4+6", btnW,
@@ -419,8 +413,37 @@ namespace ExcelTool2016.data
             ReloadItems();
         }
 
-        // ===== Chọn file đích (mở + activate file trong Excel) =====
-        // ===== Chọn file đích: mở + hiện cửa sổ + activate =====
+        // Helper chung: đưa Excel + workbook về toàn màn hình cửa sổ (Maximize)
+        private void MaximizeExcel(Excel.Workbook wb = null)
+        {
+            try
+            {
+                app.Visible = true;
+                app.WindowState = Excel.XlWindowState.xlMaximized;
+            }
+            catch { }
+
+            try
+            {
+                if (wb != null)
+                {
+                    foreach (Excel.Window w in wb.Windows)
+                    {
+                        try { w.Visible = true; } catch { }
+                        try { w.WindowState = Excel.XlWindowState.xlMaximized; } catch { }
+                    }
+                }
+            }
+            catch { }
+
+            try
+            {
+                if (app.ActiveWindow != null)
+                    app.ActiveWindow.WindowState = Excel.XlWindowState.xlMaximized;
+            }
+            catch { }
+        }
+
         private void PickDestFile()
         {
             try
@@ -448,19 +471,10 @@ namespace ExcelTool2016.data
                     AutoBtvtService.SaveSettings(settings);
                     lblConfig.Text = BuildConfigSummary();
 
-                    // Mở file đích + đảm bảo window hiển thị
                     var wb = OpenOrActivateDestFile(dlg.FileName);
                     if (wb != null)
                     {
-                        try
-                        {
-                            foreach (Excel.Window w in wb.Windows)
-                            {
-                                try { w.Visible = true; } catch { }
-                                try { w.WindowState = Excel.XlWindowState.xlNormal; } catch { }
-                            }
-                        }
-                        catch { }
+                        MaximizeExcel(wb);
                         try { wb.Activate(); } catch { }
                     }
 
@@ -474,8 +488,6 @@ namespace ExcelTool2016.data
             }
         }
 
-        // ===== Mở hoặc activate file đích =====
-        // ===== Mở file đích (không activate window) =====
         private Excel.Workbook OpenOrActivateDestFile(string path)
         {
             try
@@ -496,7 +508,6 @@ namespace ExcelTool2016.data
             catch { return null; }
         }
 
-        // ===== Nạp sheet từ file đích =====
         private void LoadDestSheets()
         {
             try
@@ -536,7 +547,6 @@ namespace ExcelTool2016.data
             }
         }
 
-        // ===== Chọn ô bắt đầu ghi (mở file + chuyển sang sheet đích TRƯỚC khi Hide) =====
         private void PickDestStartCell()
         {
             Excel.Workbook targetWb = null;
@@ -550,7 +560,6 @@ namespace ExcelTool2016.data
                     return;
                 }
 
-                // 1) Mở / lấy file đích
                 targetWb = OpenOrActivateDestFile(settings.DestFilePath);
                 if (targetWb == null)
                 {
@@ -558,18 +567,6 @@ namespace ExcelTool2016.data
                     return;
                 }
 
-                // 2) Đảm bảo window hiển thị + bình thường
-                try
-                {
-                    foreach (Excel.Window w in targetWb.Windows)
-                    {
-                        try { w.Visible = true; } catch { }
-                        try { w.WindowState = Excel.XlWindowState.xlNormal; } catch { }
-                    }
-                }
-                catch { }
-
-                // 3) Tìm sheet đích (fallback sheet 1 nếu không có)
                 try
                 {
                     if (!string.IsNullOrWhiteSpace(settings.DestSheetName))
@@ -579,34 +576,20 @@ namespace ExcelTool2016.data
                 }
                 catch { targetSh = null; }
 
-                // 4) Ẩn form trước khi activate Excel
                 TopMost = false;
                 Hide();
                 Thread.Sleep(200);
 
-                // 5) Hiển thị Excel
-                try { app.Visible = true; } catch { }
-                try
-                {
-                    if (app.WindowState == Excel.XlWindowState.xlMinimized)
-                        app.WindowState = Excel.XlWindowState.xlNormal;
-                }
-                catch { }
+                MaximizeExcel(targetWb);
 
-                // 6) Activate window của file đích (trước khi chuyển sheet)
                 try
                 {
                     if (targetWb.Windows.Count > 0)
-                    {
-                        try { targetWb.Windows[1].Visible = true; } catch { }
-                        try { targetWb.Windows[1].WindowState = Excel.XlWindowState.xlNormal; } catch { }
                         try { targetWb.Windows[1].Activate(); } catch { }
-                    }
                     try { targetWb.Activate(); } catch { }
                 }
                 catch { }
 
-                // 7) CHUYỂN SANG SHEET ĐÍCH + scroll + chọn ô hiện tại
                 try
                 {
                     if (targetSh != null)
@@ -622,7 +605,6 @@ namespace ExcelTool2016.data
                             try { r = targetSh.Range[cellAddr]; } catch { }
                             if (r != null)
                             {
-                                // Scroll + chọn ô để user thấy vị trí
                                 try
                                 {
                                     string addr = "'" + targetSh.Name.Replace("'", "''") + "'!" + cellAddr;
@@ -638,23 +620,16 @@ namespace ExcelTool2016.data
                 }
                 catch { }
 
-                // ===== MỚI =====
-                // 8) Đảm bảo ActiveWindow của Excel là file đích
                 try
                 {
-                    // Activate window của file đích qua collection Windows
                     if (targetWb.Windows != null && targetWb.Windows.Count > 0)
-                    {
                         try { targetWb.Windows[1].Activate(); } catch { }
-                    }
 
-                    // Fallback: dùng Application.ActiveWindow (không dùng Workbook.ActiveWindow)
                     if (app.ActiveWindow != null)
                         app.ActiveWindow.Activate();
                 }
                 catch { }
 
-                // 9) InputBox — bây giờ sheet đích đang hiện
                 Excel.Range cell = app.InputBox(
                     "Chọn ô ĐẦU TIÊN cần ghi dữ liệu trong file đích (VD A1)",
                     "Ô bắt đầu ghi (file đích)",
@@ -667,7 +642,6 @@ namespace ExcelTool2016.data
                     txtDestStart.Text = settings.DestStartCell;
                     AutoBtvtService.SaveSettings(settings);
 
-                    // Nếu user pick ở sheet khác → cập nhật Sheet đích
                     try
                     {
                         if (cell.Worksheet != null)
@@ -705,7 +679,6 @@ namespace ExcelTool2016.data
             }
         }
 
-        // ===== Xóa hết dữ liệu sheet đích (cả nội dung + màu sắc + format) =====
         private void BtnClearDestSheet_Click(object sender, EventArgs e)
         {
             try
@@ -733,7 +706,6 @@ namespace ExcelTool2016.data
 
                 if (dr != DialogResult.Yes) return;
 
-                // Mở + activate file đích
                 Excel.Workbook targetWb = OpenOrActivateDestFile(settings.DestFilePath);
                 if (targetWb == null)
                 {
@@ -760,7 +732,6 @@ namespace ExcelTool2016.data
 
                 try
                 {
-                    // 1) Xóa ListObjects (Excel Tables) nếu có — tránh còn style
                     try
                     {
                         for (int i = dstWs.ListObjects.Count; i >= 1; i--)
@@ -770,31 +741,19 @@ namespace ExcelTool2016.data
                     }
                     catch { }
 
-                    // 2) Xử lý vùng used range
                     Excel.Range used = null;
                     try
                     {
                         used = dstWs.UsedRange;
                         if (used != null)
                         {
-                            // Bỏ merge cells
                             try { used.UnMerge(); } catch { }
-
-                            // Xóa conditional formatting
                             try { used.FormatConditions.Delete(); } catch { }
-
-                            // Clear tất cả (content + format + comment + hyperlink)
                             used.Clear();
-
-                            // Bỏ fill màu
                             try { used.Interior.Pattern = Excel.XlPattern.xlPatternNone; } catch { }
                             try { used.Interior.ColorIndex = Excel.XlColorIndex.xlColorIndexNone; } catch { }
-
-                            // Reset font màu + bold
                             try { used.Font.ColorIndex = Excel.XlColorIndex.xlColorIndexAutomatic; } catch { }
                             try { used.Font.Bold = false; } catch { }
-
-                            // Bỏ border
                             try { used.Borders.LineStyle = Excel.XlLineStyle.xlLineStyleNone; } catch { }
                         }
                     }
@@ -803,7 +762,6 @@ namespace ExcelTool2016.data
                         if (used != null) AutoBtvtService.ReleaseCom(used);
                     }
 
-                    // 3) Nếu UsedRange trống (sheet mới) → vẫn clear toàn bộ cells
                     try
                     {
                         if (dstWs.UsedRange == null || dstWs.UsedRange.Cells.Count == 0)
@@ -811,7 +769,6 @@ namespace ExcelTool2016.data
                     }
                     catch { }
 
-                    // 4) Reset cột Dòng đích
                     foreach (var it in items) it.DestStartRow = -1;
                     PopulateGrid();
                 }
@@ -821,6 +778,7 @@ namespace ExcelTool2016.data
                     app.DisplayAlerts = oldAlerts;
                 }
 
+                MaximizeExcel(targetWb);
                 try { targetWb.Activate(); } catch { }
                 try { dstWs.Activate(); } catch { }
 
@@ -832,7 +790,6 @@ namespace ExcelTool2016.data
             }
         }
 
-        // ===== BTVT template ẩn trong session =====
         private Excel.Workbook EnsureBtvtTemplateOpen()
         {
             if (btvtTemplateWb != null)
@@ -901,7 +858,6 @@ namespace ExcelTool2016.data
             return btvtTemplateWb;
         }
 
-        // Lấy workbook của sheet báo giá (không dùng ActiveWorkbook để tránh nhầm khi user đổi active)
         private Excel.Workbook GetQuoteWorkbook()
         {
             try
@@ -1185,19 +1141,16 @@ namespace ExcelTool2016.data
             }
         }
 
-        // ===== Activate Excel, ưu tiên workbook báo giá =====
         private void ActivateExcel()
         {
             try
             {
-                app.Visible = true;
-                if (app.WindowState == Excel.XlWindowState.xlMinimized)
-                    app.WindowState = Excel.XlWindowState.xlNormal;
+                var wbQ = wsQuote?.Parent as Excel.Workbook;
+                MaximizeExcel(wbQ);
 
-                // Ưu tiên activate workbook của sheet báo giá (không phụ thuộc ActiveWindow)
                 try
                 {
-                    if (wsQuote != null && wsQuote.Parent is Excel.Workbook wbQ)
+                    if (wbQ != null)
                     {
                         try { wbQ.Activate(); } catch { }
                         try { wsQuote.Activate(); } catch { }
@@ -1205,7 +1158,6 @@ namespace ExcelTool2016.data
                 }
                 catch { }
 
-                // Fallback: nếu ActiveWindow tồn tại thì activate
                 try
                 {
                     if (app.ActiveWindow != null)
@@ -1309,7 +1261,6 @@ namespace ExcelTool2016.data
                 return;
             }
 
-            // Đồng bộ UI → settings
             if (!string.IsNullOrWhiteSpace(txtDestFile.Text))
             {
                 string v = txtDestFile.Text.Trim();
@@ -1366,30 +1317,16 @@ namespace ExcelTool2016.data
 
                 var res = AutoBtvtService.ApplyToDestination(app, quoteWb, btvtWb, dstWs, selected, settings);
 
-                // Refresh grid trước khi MessageBox
                 PopulateGrid();
 
-                // Tìm dòng nhỏ nhất vừa copy
                 int firstRow = int.MaxValue;
                 foreach (var it in selected)
                     if (it.DestStartRow > 0 && it.DestStartRow < firstRow) firstRow = it.DestStartRow;
 
-                // Scroll Excel tới vị trí đã ghi TRƯỚC khi hiện MessageBox
                 try
                 {
-                    if (lastDestWb != null)
-                    {
-                        try
-                        {
-                            foreach (Excel.Window w in lastDestWb.Windows)
-                            {
-                                try { w.Visible = true; } catch { }
-                                try { w.WindowState = Excel.XlWindowState.xlNormal; } catch { }
-                            }
-                        }
-                        catch { }
-                        try { lastDestWb.Activate(); } catch { }
-                    }
+                    MaximizeExcel(lastDestWb);
+                    try { lastDestWb?.Activate(); } catch { }
                     try { dstWs.Activate(); } catch { }
 
                     if (firstRow != int.MaxValue)
@@ -1430,7 +1367,6 @@ namespace ExcelTool2016.data
 
                 MessageBox.Show(msg, "Kết quả", MessageBoxButtons.OK, MessageBoxIcon.Information);
 
-                // Sau khi đóng MessageBox → form chính hiện lên trên cùng (không bị khuất sau Excel)
                 try
                 {
                     this.Show();
@@ -1470,26 +1406,14 @@ namespace ExcelTool2016.data
                     return;
                 }
 
-                // Trước khi mở form Bước 5: activate file đích + sheet đích + scroll tới dòng đầu
                 try
                 {
                     int firstRow = int.MaxValue;
                     foreach (var it in copiedItems)
                         if (it.DestStartRow > 0 && it.DestStartRow < firstRow) firstRow = it.DestStartRow;
 
-                    if (lastDestWb != null)
-                    {
-                        try
-                        {
-                            foreach (Excel.Window w in lastDestWb.Windows)
-                            {
-                                try { w.Visible = true; } catch { }
-                                try { w.WindowState = Excel.XlWindowState.xlNormal; } catch { }
-                            }
-                        }
-                        catch { }
-                        try { lastDestWb.Activate(); } catch { }
-                    }
+                    MaximizeExcel(lastDestWb);
+                    try { lastDestWb?.Activate(); } catch { }
                     try { dstWs.Activate(); } catch { }
 
                     if (firstRow != int.MaxValue)
@@ -1518,12 +1442,10 @@ namespace ExcelTool2016.data
 
                 if (dr == DialogResult.Abort)
                 {
-                    // "Đóng (thoát)" → đóng cả chuỗi form
                     this.Close();
                     return;
                 }
 
-                // Quay về form chính (kể cả khi user bấm X hoặc "Quay về form chính")
                 this.Show();
                 this.WindowState = FormWindowState.Normal;
                 this.Activate();

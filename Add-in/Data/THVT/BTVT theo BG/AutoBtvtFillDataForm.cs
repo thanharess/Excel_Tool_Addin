@@ -33,7 +33,8 @@ namespace ExcelTool2016.data
             Text = "Bước 5: Đổi tên chỉ mục & Điền thông số";
             StartPosition = FormStartPosition.CenterScreen;
             FormBorderStyle = FormBorderStyle.Sizable;
-            MaximizeBox = false; MinimizeBox = false;
+            MaximizeBox = false;
+            MinimizeBox = false;
             ClientSize = new Size(1100, 540);
             BackColor = Color.FromArgb(249, 250, 251);
 
@@ -118,7 +119,6 @@ namespace ExcelTool2016.data
             };
             btnReload.Click += (s, e) => LoadGrid();
 
-            // ===== NÚT QUAY VỀ FORM CHÍNH — kèm activate lại file báo giá =====
             var btnBack = new Button
             {
                 Text = "Quay về form chính",
@@ -133,9 +133,11 @@ namespace ExcelTool2016.data
             btnBack.FlatAppearance.BorderSize = 0;
             btnBack.Click += (s, e) =>
             {
-                // Activate file báo giá trước khi đóng form Bước 5
                 try
                 {
+                    app.Visible = true;
+                    app.WindowState = Excel.XlWindowState.xlMaximized;
+
                     if (wsQuote != null && wsQuote.Parent is Excel.Workbook wbQuote)
                     {
                         try
@@ -143,13 +145,19 @@ namespace ExcelTool2016.data
                             foreach (Excel.Window w in wbQuote.Windows)
                             {
                                 try { w.Visible = true; } catch { }
-                                try { w.WindowState = Excel.XlWindowState.xlNormal; } catch { }
+                                try { w.WindowState = Excel.XlWindowState.xlMaximized; } catch { }
                             }
                         }
                         catch { }
                         try { wbQuote.Activate(); } catch { }
                     }
                     try { wsQuote.Activate(); } catch { }
+                    try
+                    {
+                        if (app.ActiveWindow != null)
+                            app.ActiveWindow.WindowState = Excel.XlWindowState.xlMaximized;
+                    }
+                    catch { }
                 }
                 catch { }
 
@@ -157,7 +165,6 @@ namespace ExcelTool2016.data
                 this.Close();
             };
 
-            // ===== Nút ĐÓNG — đóng cả chuỗi =====
             var btnCloseAll = new Button
             {
                 Text = "Đóng (thoát)",
@@ -246,7 +253,6 @@ namespace ExcelTool2016.data
                         dr = parsed;
                     if (dr <= 0) dr = it.DestStartRow;
 
-                    // Cập nhật DestStartRow ngược lại vào item
                     if (dr > 0) it.DestStartRow = dr;
 
                     list.Add(new AutoBtvtService.Step5RowData
@@ -263,7 +269,6 @@ namespace ExcelTool2016.data
 
                 int filled = AutoBtvtService.FillStep5NewData(ws, items, list, settings);
 
-                // Tìm dòng nhỏ nhất vừa ghi để scroll tới
                 int firstRow = int.MaxValue;
                 foreach (var d in list)
                     if (d.DestRow > 0 && d.DestRow < firstRow) firstRow = d.DestRow;
@@ -271,7 +276,6 @@ namespace ExcelTool2016.data
                     foreach (var it in items)
                         if (it.DestStartRow > 0 && it.DestStartRow < firstRow) firstRow = it.DestStartRow;
 
-                // Scroll Excel tới vị trí đã ghi (đưa file đích + sheet đích lên)
                 if (firstRow != int.MaxValue)
                     ScrollToDestRow(ws, firstRow);
 
@@ -280,7 +284,6 @@ namespace ExcelTool2016.data
                     (firstRow != int.MaxValue ? $"Đã di chuyển tới dòng {firstRow}." : ""),
                     "Thành công", MessageBoxButtons.OK, MessageBoxIcon.Information);
 
-                // Sau khi đóng MessageBox → form Bước 5 lại hiện trên
                 this.Activate();
                 this.BringToFront();
             }
@@ -290,12 +293,14 @@ namespace ExcelTool2016.data
             }
         }
 
-        // Scroll tới dòng đích + activate file + sheet
         private void ScrollToDestRow(Excel.Worksheet ws, int row)
         {
             try
             {
                 if (ws == null || row <= 0) return;
+
+                app.Visible = true;
+                app.WindowState = Excel.XlWindowState.xlMaximized;
 
                 var wb = ws.Parent as Excel.Workbook;
                 if (wb != null)
@@ -305,7 +310,7 @@ namespace ExcelTool2016.data
                         foreach (Excel.Window w in wb.Windows)
                         {
                             try { w.Visible = true; } catch { }
-                            try { w.WindowState = Excel.XlWindowState.xlNormal; } catch { }
+                            try { w.WindowState = Excel.XlWindowState.xlMaximized; } catch { }
                         }
                     }
                     catch { }
@@ -313,6 +318,12 @@ namespace ExcelTool2016.data
                 }
 
                 try { ws.Activate(); } catch { }
+                try
+                {
+                    if (app.ActiveWindow != null)
+                        app.ActiveWindow.WindowState = Excel.XlWindowState.xlMaximized;
+                }
+                catch { }
 
                 try
                 {
@@ -339,24 +350,6 @@ namespace ExcelTool2016.data
                 System.Globalization.NumberStyles.Any,
                 System.Globalization.CultureInfo.InvariantCulture, out double v);
             return v;
-        }
-
-        private void InitializeComponent()
-        {
-            this.SuspendLayout();
-            // 
-            // AutoBtvtFillDataForm
-            // 
-            this.ClientSize = new System.Drawing.Size(284, 261);
-            this.Name = "AutoBtvtFillDataForm";
-            this.Load += new System.EventHandler(this.AutoBtvtFillDataForm_Load);
-            this.ResumeLayout(false);
-
-        }
-
-        private void AutoBtvtFillDataForm_Load(object sender, EventArgs e)
-        {
-
         }
     }
 }
