@@ -249,6 +249,7 @@
     <Compile Include="Add-in\Text\Change_Upper_leter.cs">
       <SubType>Code</SubType>
     </Compile>
+    <None Include="Add-in\Data\THVT\BTVT theo BG\BTVT Auto 31-12-2026.xlsx" />
     <None Include="Add-in\Data\THVT\OLD\THVT old.rar" />
     <None Include="Add-in\Data\THVT\OLD\THVL_AUTO.old" />
     <None Include="Add-in\Data\THVT\OLD\TongHopVatTuWorkflowForm.old" />
