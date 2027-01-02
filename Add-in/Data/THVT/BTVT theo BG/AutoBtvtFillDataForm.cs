@@ -1,6 +1,7 @@
 ﻿using System;
 using System.Collections.Generic;
 using System.Drawing;
+using System.Linq;
 using System.Windows.Forms;
 using Excel = Microsoft.Office.Interop.Excel;
 
@@ -102,6 +103,7 @@ namespace ExcelTool2016.data
                 {
                     if (wasVis) this.Show();
                     this.Activate();
+                    this.BringToFront();
                 }
             };
 
@@ -116,7 +118,7 @@ namespace ExcelTool2016.data
             };
             btnReload.Click += (s, e) => LoadGrid();
 
-            // ===== NÚT QUAY VỀ FORM CHÍNH (mới) =====
+            // ===== NÚT QUAY VỀ FORM CHÍNH — kèm activate lại file báo giá =====
             var btnBack = new Button
             {
                 Text = "Quay về form chính",
@@ -131,7 +133,26 @@ namespace ExcelTool2016.data
             btnBack.FlatAppearance.BorderSize = 0;
             btnBack.Click += (s, e) =>
             {
-                // Chỉ đóng form Bước 5 → quay về form chính
+                // Activate file báo giá trước khi đóng form Bước 5
+                try
+                {
+                    if (wsQuote != null && wsQuote.Parent is Excel.Workbook wbQuote)
+                    {
+                        try
+                        {
+                            foreach (Excel.Window w in wbQuote.Windows)
+                            {
+                                try { w.Visible = true; } catch { }
+                                try { w.WindowState = Excel.XlWindowState.xlNormal; } catch { }
+                            }
+                        }
+                        catch { }
+                        try { wbQuote.Activate(); } catch { }
+                    }
+                    try { wsQuote.Activate(); } catch { }
+                }
+                catch { }
+
                 this.DialogResult = DialogResult.OK;
                 this.Close();
             };
@@ -225,6 +246,9 @@ namespace ExcelTool2016.data
                         dr = parsed;
                     if (dr <= 0) dr = it.DestStartRow;
 
+                    // Cập nhật DestStartRow ngược lại vào item
+                    if (dr > 0) it.DestStartRow = dr;
+
                     list.Add(new AutoBtvtService.Step5RowData
                     {
                         DestRow = dr,
@@ -239,13 +263,73 @@ namespace ExcelTool2016.data
 
                 int filled = AutoBtvtService.FillStep5NewData(ws, items, list, settings);
 
-                MessageBox.Show($"Đã điền thông số cho {filled} mục vào '{ws.Name}'.",
+                // Tìm dòng nhỏ nhất vừa ghi để scroll tới
+                int firstRow = int.MaxValue;
+                foreach (var d in list)
+                    if (d.DestRow > 0 && d.DestRow < firstRow) firstRow = d.DestRow;
+                if (firstRow == int.MaxValue)
+                    foreach (var it in items)
+                        if (it.DestStartRow > 0 && it.DestStartRow < firstRow) firstRow = it.DestStartRow;
+
+                // Scroll Excel tới vị trí đã ghi (đưa file đích + sheet đích lên)
+                if (firstRow != int.MaxValue)
+                    ScrollToDestRow(ws, firstRow);
+
+                MessageBox.Show(
+                    $"Đã điền thông số cho {filled} mục vào '{ws.Name}'.\n" +
+                    (firstRow != int.MaxValue ? $"Đã di chuyển tới dòng {firstRow}." : ""),
                     "Thành công", MessageBoxButtons.OK, MessageBoxIcon.Information);
+
+                // Sau khi đóng MessageBox → form Bước 5 lại hiện trên
+                this.Activate();
+                this.BringToFront();
             }
             catch (Exception ex)
             {
                 MessageBox.Show("Lỗi Bước 5: " + ex.Message, "Lỗi");
             }
+        }
+
+        // Scroll tới dòng đích + activate file + sheet
+        private void ScrollToDestRow(Excel.Worksheet ws, int row)
+        {
+            try
+            {
+                if (ws == null || row <= 0) return;
+
+                var wb = ws.Parent as Excel.Workbook;
+                if (wb != null)
+                {
+                    try
+                    {
+                        foreach (Excel.Window w in wb.Windows)
+                        {
+                            try { w.Visible = true; } catch { }
+                            try { w.WindowState = Excel.XlWindowState.xlNormal; } catch { }
+                        }
+                    }
+                    catch { }
+                    try { wb.Activate(); } catch { }
+                }
+
+                try { ws.Activate(); } catch { }
+
+                try
+                {
+                    string addr = "'" + ws.Name.Replace("'", "''") + "'!A" + row;
+                    app.Goto(addr, true);
+                }
+                catch { }
+
+                try
+                {
+                    var r = ws.Range["A" + row];
+                    try { r.Select(); } catch { }
+                    AutoBtvtService.ReleaseCom(r);
+                }
+                catch { }
+            }
+            catch { }
         }
 
         private static double ParseD(string s)

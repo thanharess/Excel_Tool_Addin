@@ -1364,10 +1364,52 @@ namespace ExcelTool2016.data
                 lastDestWs = dstWs;
                 lastDestWb = dstWs.Parent as Excel.Workbook;
 
-                try { lastDestWb.Activate(); } catch { }
-                try { dstWs.Activate(); } catch { }
-
                 var res = AutoBtvtService.ApplyToDestination(app, quoteWb, btvtWb, dstWs, selected, settings);
+
+                // Refresh grid trước khi MessageBox
+                PopulateGrid();
+
+                // Tìm dòng nhỏ nhất vừa copy
+                int firstRow = int.MaxValue;
+                foreach (var it in selected)
+                    if (it.DestStartRow > 0 && it.DestStartRow < firstRow) firstRow = it.DestStartRow;
+
+                // Scroll Excel tới vị trí đã ghi TRƯỚC khi hiện MessageBox
+                try
+                {
+                    if (lastDestWb != null)
+                    {
+                        try
+                        {
+                            foreach (Excel.Window w in lastDestWb.Windows)
+                            {
+                                try { w.Visible = true; } catch { }
+                                try { w.WindowState = Excel.XlWindowState.xlNormal; } catch { }
+                            }
+                        }
+                        catch { }
+                        try { lastDestWb.Activate(); } catch { }
+                    }
+                    try { dstWs.Activate(); } catch { }
+
+                    if (firstRow != int.MaxValue)
+                    {
+                        try
+                        {
+                            string addr = "'" + dstWs.Name.Replace("'", "''") + "'!A" + firstRow;
+                            app.Goto(addr, true);
+                        }
+                        catch { }
+                        try
+                        {
+                            var r = dstWs.Range["A" + firstRow];
+                            try { r.Select(); } catch { }
+                            AutoBtvtService.ReleaseCom(r);
+                        }
+                        catch { }
+                    }
+                }
+                catch { }
 
                 string msg =
                     $"Hoàn tất!\n" +
@@ -1377,6 +1419,9 @@ namespace ExcelTool2016.data
                     $"- File đích: {System.IO.Path.GetFileName(settings.DestFilePath)}\n" +
                     $"- Sheet đích: {settings.DestSheetName}!{settings.DestStartCell}";
 
+                if (firstRow != int.MaxValue)
+                    msg += $"\n- Đã di chuyển tới dòng {firstRow}.";
+
                 if (res.TemplateItems != null && res.TemplateItems.Count > 0)
                     msg += "\n- Bảng mẫu đã ghi:\n  " + string.Join("\n  ", res.TemplateItems.Take(8));
 
@@ -1384,7 +1429,16 @@ namespace ExcelTool2016.data
                     msg += $"\n- Chi tiết ({res.Errors.Count}):\n  " + string.Join("\n  ", res.Errors.Take(8));
 
                 MessageBox.Show(msg, "Kết quả", MessageBoxButtons.OK, MessageBoxIcon.Information);
-                PopulateGrid();
+
+                // Sau khi đóng MessageBox → form chính hiện lên trên cùng (không bị khuất sau Excel)
+                try
+                {
+                    this.Show();
+                    this.WindowState = FormWindowState.Normal;
+                    this.Activate();
+                    this.BringToFront();
+                }
+                catch { }
             }
             catch (Exception ex)
             {
@@ -1416,10 +1470,46 @@ namespace ExcelTool2016.data
                     return;
                 }
 
-                if (lastDestWb != null)
+                // Trước khi mở form Bước 5: activate file đích + sheet đích + scroll tới dòng đầu
+                try
                 {
-                    try { lastDestWb.Activate(); } catch { }
+                    int firstRow = int.MaxValue;
+                    foreach (var it in copiedItems)
+                        if (it.DestStartRow > 0 && it.DestStartRow < firstRow) firstRow = it.DestStartRow;
+
+                    if (lastDestWb != null)
+                    {
+                        try
+                        {
+                            foreach (Excel.Window w in lastDestWb.Windows)
+                            {
+                                try { w.Visible = true; } catch { }
+                                try { w.WindowState = Excel.XlWindowState.xlNormal; } catch { }
+                            }
+                        }
+                        catch { }
+                        try { lastDestWb.Activate(); } catch { }
+                    }
+                    try { dstWs.Activate(); } catch { }
+
+                    if (firstRow != int.MaxValue)
+                    {
+                        try
+                        {
+                            string addr = "'" + dstWs.Name.Replace("'", "''") + "'!A" + firstRow;
+                            app.Goto(addr, true);
+                        }
+                        catch { }
+                        try
+                        {
+                            var r = dstWs.Range["A" + firstRow];
+                            try { r.Select(); } catch { }
+                            AutoBtvtService.ReleaseCom(r);
+                        }
+                        catch { }
+                    }
                 }
+                catch { }
 
                 this.Hide();
                 frm = new AutoBtvtFillDataForm(app, wsQuote, copiedItems, settings, dstWs);
@@ -1428,18 +1518,30 @@ namespace ExcelTool2016.data
 
                 if (dr == DialogResult.Abort)
                 {
+                    // "Đóng (thoát)" → đóng cả chuỗi form
                     this.Close();
                     return;
                 }
 
+                // Quay về form chính (kể cả khi user bấm X hoặc "Quay về form chính")
                 this.Show();
+                this.WindowState = FormWindowState.Normal;
                 this.Activate();
+                this.BringToFront();
+
                 SetStatus($"Đã hoàn tất điền dữ liệu Bước 5 cho {copiedItems.Count} mục.", false);
             }
             catch (Exception ex)
             {
                 SetStatus("Lỗi mở Bước 5: " + ex.Message, true);
-                try { this.Show(); this.Activate(); } catch { }
+                try
+                {
+                    this.Show();
+                    this.WindowState = FormWindowState.Normal;
+                    this.Activate();
+                    this.BringToFront();
+                }
+                catch { }
             }
             finally
             {
