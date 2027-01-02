@@ -202,7 +202,6 @@ namespace ExcelTool2016.data
                 new DataGridViewTextBoxColumn { Name = "Status", HeaderText = "Trạng thái", Width = 230, ReadOnly = true }
             });
 
-            // Ẩn 2 cột không cần thiết (yêu cầu trước)
             dgvItems.Columns["Seal"].Visible = false;
             dgvItems.Columns["EndCap"].Visible = false;
 
@@ -224,7 +223,6 @@ namespace ExcelTool2016.data
                 Font = FixedUi.CreateFont(12F, FontStyle.Bold)
             };
 
-            // ===== 3 nút cuối — sắp từ phải sang trái, KHÔNG chồng nhau =====
             int yButtons = 630;
             int gap = 8;
 
@@ -320,7 +318,7 @@ namespace ExcelTool2016.data
                    $"3b: {s.ClassifyCol1}/{s.ClassifyCol2}/{s.FormulaCol} | " +
                    $"3d: {s.BtvtIndexCol}+{s.BtvtShiftCols} → {s.BtvtBlockEndCol} | " +
                    $"B6: {(s.CopyFallbackMissing ? "ON" : "OFF")} | " +
-                   $"Đích: {s.DestMode} ({s.DestSheetName}!{s.DestStartCell})";
+                   $"Đích: {s.DestSheetName}!{s.DestStartCell}";
         }
 
         private void ReloadItems()
@@ -573,7 +571,6 @@ namespace ExcelTool2016.data
             }
         }
 
-        // ===== Nút Cấu hình Bước 5 (khôi phục) =====
         private void BtnStep5Settings_Click(object sender, EventArgs e)
         {
             bool wasVis = this.Visible;
@@ -624,23 +621,38 @@ namespace ExcelTool2016.data
                 }
             }
 
+            // Yêu cầu bắt buộc: có file BTVT mẫu nội bộ
+            if (string.IsNullOrWhiteSpace(settings.BtvtFilePath) ||
+                !System.IO.File.Exists(settings.BtvtFilePath))
+            {
+                SetStatus("Chưa cấu hình file BTVT mẫu (nội bộ). Vào 'Cấu hình' → Chọn file BTVT.", true);
+                return;
+            }
+
+            Excel.Workbook btvtWb = null;
+            bool btvtOpenedByUs = false;
+
             try
             {
                 Excel.Workbook quoteWb = app.ActiveWorkbook;
-                Excel.Workbook btvtWb = quoteWb;
 
-                if (!string.IsNullOrWhiteSpace(settings.BtvtFilePath) &&
-                    System.IO.File.Exists(settings.BtvtFilePath))
+                // Mở BTVT template (từ thư mục nội bộ) — không mở lại nếu đã mở
+                foreach (Excel.Workbook wb in app.Workbooks)
+                    if (string.Equals(wb.FullName, settings.BtvtFilePath, StringComparison.OrdinalIgnoreCase))
+                    { btvtWb = wb; break; }
+                if (btvtWb == null)
                 {
-                    btvtWb = null;
-                    foreach (Excel.Workbook wb in app.Workbooks)
-                        if (string.Equals(wb.FullName, settings.BtvtFilePath, StringComparison.OrdinalIgnoreCase))
-                        { btvtWb = wb; break; }
-                    if (btvtWb == null) btvtWb = app.Workbooks.Open(settings.BtvtFilePath);
+                    btvtWb = app.Workbooks.Open(settings.BtvtFilePath);
+                    btvtOpenedByUs = true;
                 }
 
+                // Mở file đích (luôn là file riêng)
                 Excel.Worksheet dstWs = AutoBtvtService.EnsureDestinationSheet(app, quoteWb, settings);
-                if (dstWs == null) { SetStatus("Không mở được sheet đích.", true); return; }
+                if (dstWs == null)
+                {
+                    SetStatus("Không mở được File đích. Kiểm tra: (1) đã chọn File đích, (2) không trùng file báo giá.", true);
+                    return;
+                }
 
                 lastDestWs = dstWs;
                 lastDestWb = dstWs.Parent as Excel.Workbook;
@@ -665,6 +677,14 @@ namespace ExcelTool2016.data
             catch (Exception ex)
             {
                 SetStatus("Lỗi thực thi: " + ex.Message, true);
+            }
+            finally
+            {
+                // Đóng BTVT nếu code tự mở, giảm số file Excel mở cùng lúc
+                if (btvtOpenedByUs && btvtWb != null)
+                {
+                    try { btvtWb.Close(false); } catch { }
+                }
             }
         }
 
@@ -702,7 +722,6 @@ namespace ExcelTool2016.data
                 frm.Owner = this;
                 var dr = frm.ShowDialog();
 
-                // Nếu bấm nút "Đóng" trong form Bước 5 → đóng luôn form chính (1 phát tắt cả chuỗi)
                 if (dr == DialogResult.Abort)
                 {
                     this.Close();
@@ -749,24 +768,6 @@ namespace ExcelTool2016.data
             btn.MouseEnter += (s, e) => btn.BackColor = hover;
             btn.MouseLeave += (s, e) => btn.BackColor = bg;
             return btn;
-        }
-
-        private void InitializeComponent()
-        {
-            this.SuspendLayout();
-            // 
-            // AutoBtvtWorkflowForm
-            // 
-            this.ClientSize = new System.Drawing.Size(284, 261);
-            this.Name = "AutoBtvtWorkflowForm";
-            this.Load += new System.EventHandler(this.AutoBtvtWorkflowForm_Load);
-            this.ResumeLayout(false);
-
-        }
-
-        private void AutoBtvtWorkflowForm_Load(object sender, EventArgs e)
-        {
-
         }
     }
 }

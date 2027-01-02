@@ -36,8 +36,10 @@ namespace ExcelTool2016.data
         public int BtvtShiftCols { get; set; } = 1;
         public string BtvtBlockEndCol { get; set; } = "I";
 
+        // ===== 2 / 2c =====
+        // BtvtFilePath: luôn trỏ file trong thư mục nội bộ Add-in
         public string BtvtFilePath { get; set; } = "";
-        public string DestMode { get; set; } = "NewFile";
+        // DestFilePath: bắt buộc là file riêng, khác file báo giá
         public string DestFilePath { get; set; } = "";
         public string DestSheetName { get; set; } = "THCL";
         public string DestStartCell { get; set; } = "A1";
@@ -53,11 +55,11 @@ namespace ExcelTool2016.data
         public string Step5SrcDaiTrucCol { get; set; } = "";
         public string Step5SrcTenOngCol { get; set; } = "";
 
-        // ===== BƯỚC 6: 2 nguồn đĩa cao su (độc lập vị trí 1 & 2) =====
+        // ===== BƯỚC 6: 2 nguồn đĩa cao su =====
         public string Step6SrcDiaCaoSuCol1 { get; set; } = "";
         public string Step6SrcDiaCaoSuCol2 { get; set; } = "";
 
-        // ===== 2 LIST TỪ KHÓA NHẬN DIỆN DÒNG ĐÍCH (có/không dấu cách đều được) =====
+        // ===== 2 LIST TỪ KHÓA NHẬN DIỆN DÒNG ĐÍCH =====
         public List<string> Step6DiaCaoSuList1 { get; set; } = new List<string>
         {
             "Đĩa cao su IMR", "Đĩa cao su RR", "ĐĩacaosuIMR", "ĐĩacaosuRR",

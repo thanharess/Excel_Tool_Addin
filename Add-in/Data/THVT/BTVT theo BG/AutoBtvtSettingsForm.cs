@@ -15,13 +15,12 @@ namespace ExcelTool2016.data
         private TextBox txtStartCell, txtEndCol, txtNameCol, txtSealCol, txtEndCapCol, txtBearingCol;
         private TextBox txtClassifyCol1, txtClassifyCol2, txtFormulaCol;
         private TextBox txtBtvtFile, txtDestFile, txtDestStart;
-        private ComboBox cbDestMode, cbDestSheet;
+        private ComboBox cbDestSheet;   // đã bỏ cbDestMode
         private TextBox txtPattern1, txtPattern2, txtBearing62, txtBearing63;
         private TextBox txtIndexCol, txtShiftCols, txtBlockEndCol;
         private ListBox lstRollerSheets;
         private TextBox txtNewSheet;
 
-        // 4 checkbox: SkipHeader, KeepFormulas, Fallback (Bước 6), Rename (Bước 5)
         private CheckBox chkSkipHeader, chkKeepFormulas, chkFallback, chkStep5Rename;
 
         public AutoBtvtSettingsForm(Excel.Application app, AutoBtvtSettings settings)
@@ -136,35 +135,43 @@ namespace ExcelTool2016.data
             AddRow(g3d, "Cột cuối copy:", 550, 26, 675, 24, 55, txtBlockEndCol = MakeTextBox(s.BtvtBlockEndCol));
             AddPickBtn(g3d, 734, 23, () => PickCell(txtBlockEndCol, "Chọn cột cuối block (VD J)", true));
 
-            // ===== 2 + 2c =====
-            var g4 = MakeGroup("Bước 2/2c: File BTVT mẫu & Nơi ghi dữ liệu", gLeft, 456, gWidth, 172);
-            g4.Controls.Add(new Label { Text = "File BTVT mẫu (trống = file hiện tại):", Location = new Point(12, 26), AutoSize = true, Font = FixedUi.CreateFont(11F) });
+            // ===== 2 + 2c (đã bỏ Chế độ 2c, luôn NewFile) =====
+            var g4 = MakeGroup("Bước 2/2c: File BTVT mẫu (nội bộ) & File đích", gLeft, 456, gWidth, 172);
+
+            // Row 1 — BTVT template
+            g4.Controls.Add(new Label
+            {
+                Text = "File BTVT mẫu (copy vào thư mục nội bộ):",
+                Location = new Point(12, 26),
+                AutoSize = true,
+                Font = FixedUi.CreateFont(11F)
+            });
             txtBtvtFile = MakeTextBox(s.BtvtFilePath);
             txtBtvtFile.TextAlign = HorizontalAlignment.Left;
-            txtBtvtFile.Location = new Point(230, 23); txtBtvtFile.Width = 430;
+            txtBtvtFile.Location = new Point(230, 23);
+            txtBtvtFile.Width = 430;
+
             var btnPickBtvtFile = MakeFlatButton("Chọn file...", 85, 25, Color.FromArgb(16, 120, 200), Color.White);
             btnPickBtvtFile.Location = new Point(666, 22);
-            btnPickBtvtFile.Click += (a, b) => PickExcelFile(txtBtvtFile, "Chọn file BTVT mẫu",
-                "Excel Files (*.xls;*.xlsx;*.xlsm)|*.xls;*.xlsx;*.xlsm|All Files (*.*)|*.*");
+            btnPickBtvtFile.Click += (a, b) => PickBtvtTemplateFile();
+
             var btnClearBtvt = MakeFlatButton("Xóa", 40, 25, Color.FromArgb(229, 231, 235), Color.FromArgb(55, 65, 81));
             btnClearBtvt.Location = new Point(756, 22);
             btnClearBtvt.Click += (a, b) => txtBtvtFile.Text = "";
+
             g4.Controls.AddRange(new Control[] { txtBtvtFile, btnPickBtvtFile, btnClearBtvt });
 
-            g4.Controls.Add(new Label { Text = "Chế độ 2c:", Location = new Point(12, 58), AutoSize = true, Font = FixedUi.CreateFont(11F) });
-            cbDestMode = new ComboBox { Location = new Point(230, 55), Width = 120, DropDownStyle = ComboBoxStyle.DropDownList, Font = FixedUi.CreateFont(12F) };
-            cbDestMode.Items.AddRange(new object[] { "SameFile", "NewFile" });
-            cbDestMode.SelectedIndex = s.DestMode == "NewFile" ? 1 : 0;
-            g4.Controls.Add(cbDestMode);
-
-            AddRow(g4, "File đích (NewFile):", 370, 58, 485, 56, 180, txtDestFile = MakeTextBox(s.DestFilePath));
+            // Row 2 — File đích (đã bỏ Chế độ 2c)
+            AddRow(g4, "File đích (file bóc vật tư):", 12, 58, 230, 55, 430,
+                txtDestFile = MakeTextBox(s.DestFilePath));
             txtDestFile.TextAlign = HorizontalAlignment.Left;
             var btnPickDestFile = MakeFlatButton("Chọn...", 62, 25, Color.FromArgb(16, 120, 200), Color.White);
-            btnPickDestFile.Location = new Point(672, 55);
+            btnPickDestFile.Location = new Point(666, 55);
             btnPickDestFile.Click += (a, b) => PickExcelFile(txtDestFile, "Chọn file Excel đích",
                 "Excel Files (*.xls;*.xlsx;*.xlsm)|*.xls;*.xlsx;*.xlsm|All Files (*.*)|*.*");
             g4.Controls.Add(btnPickDestFile);
 
+            // Row 3 — Sheet đích + Ô bắt đầu
             g4.Controls.Add(new Label { Text = "Tên sheet đích (2c):", Location = new Point(12, 90), AutoSize = true, Font = FixedUi.CreateFont(11F) });
             cbDestSheet = new ComboBox { Location = new Point(155, 87), Width = 170, DropDownStyle = ComboBoxStyle.DropDown, Font = FixedUi.CreateFont(12F) };
             cbDestSheet.Items.Add(s.DestSheetName);
@@ -175,7 +182,7 @@ namespace ExcelTool2016.data
             btnLoadDestSheets.Location = new Point(332, 86);
             btnLoadDestSheets.Click += (a, b) =>
             {
-                string path = cbDestMode.SelectedIndex == 1 ? txtDestFile.Text.Trim() : "";
+                string path = txtDestFile.Text.Trim();
                 var names = AutoBtvtService.GetSheetNames(app, path);
                 cbDestSheet.Items.Clear();
                 foreach (var n in names) cbDestSheet.Items.Add(n);
@@ -186,7 +193,7 @@ namespace ExcelTool2016.data
             AddRow(g4, "Ô bắt đầu ghi:", 500, 90, 615, 88, 65, txtDestStart = MakeTextBox(s.DestStartCell));
             AddPickBtn(g4, 686, 85, () => PickCell(txtDestStart, "Chọn ô bắt đầu ghi", false));
 
-            // ===== Options — 2 dòng checkbox rõ ràng =====
+            // ===== Options =====
             chkSkipHeader = new CheckBox
             {
                 Text = "Bỏ qua dòng tiêu đề nhóm",
@@ -231,7 +238,6 @@ namespace ExcelTool2016.data
                 AutoBtvtService.SaveSettings(s);
             };
 
-            // Nút Lưu/Hủy đặt DƯỚI CÙNG, cách checkbox 40px cho không chồng
             var btnSave = new Button
             {
                 Text = "Lưu cài đặt",
@@ -261,6 +267,45 @@ namespace ExcelTool2016.data
                 chkSkipHeader, chkKeepFormulas, chkFallback, chkStep5Rename,
                 btnSave, btnCancel
             });
+        }
+
+        // ===== Chọn file BTVT mẫu → copy vào thư mục nội bộ =====
+        private void PickBtvtTemplateFile()
+        {
+            if (txtBtvtFile == null) return;
+            using (var dlg = new OpenFileDialog())
+            {
+                dlg.Title = "Chọn file BTVT mẫu (sẽ được copy vào thư mục nội bộ Add-in)";
+                dlg.Filter = "Excel Files (*.xls;*.xlsx;*.xlsm)|*.xls;*.xlsx;*.xlsm|All Files (*.*)|*.*";
+                dlg.CheckFileExists = true;
+
+                string cur = txtBtvtFile.Text.Trim();
+                if (!string.IsNullOrWhiteSpace(cur))
+                {
+                    try
+                    {
+                        string dir = System.IO.Path.GetDirectoryName(cur);
+                        if (System.IO.Directory.Exists(dir)) dlg.InitialDirectory = dir;
+                    }
+                    catch { }
+                }
+
+                if (dlg.ShowDialog(this) != DialogResult.OK) return;
+
+                string local = AutoBtvtService.InstallBtvtTemplate(dlg.FileName);
+                if (string.IsNullOrEmpty(local))
+                {
+                    MessageBox.Show(
+                        "Không thể copy file BTVT vào thư mục nội bộ Add-in.\n" +
+                        "Có thể file đang mở trong Excel hoặc không có quyền ghi.",
+                        "Thông báo", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                    return;
+                }
+
+                txtBtvtFile.Text = local;
+                s.BtvtFilePath = local;
+                AutoBtvtService.SaveSettings(s);
+            }
         }
 
         private void SaveSheetList()
@@ -411,8 +456,16 @@ namespace ExcelTool2016.data
 
             SaveSheetList();
 
-            s.BtvtFilePath = txtBtvtFile.Text.Trim();
-            s.DestMode = cbDestMode.SelectedIndex == 1 ? "NewFile" : "SameFile";
+            // File BTVT mẫu: nếu đang trỏ ra ngoài thư mục nội bộ → copy vào
+            string btvtPath = txtBtvtFile.Text.Trim();
+            if (!string.IsNullOrWhiteSpace(btvtPath) && System.IO.File.Exists(btvtPath)
+                && !AutoBtvtService.IsInsideBtvtTemplateFolder(btvtPath))
+            {
+                string local = AutoBtvtService.InstallBtvtTemplate(btvtPath);
+                if (!string.IsNullOrEmpty(local)) btvtPath = local;
+            }
+            s.BtvtFilePath = btvtPath;
+
             s.DestFilePath = txtDestFile.Text.Trim();
             s.DestSheetName = string.IsNullOrWhiteSpace(cbDestSheet.Text) ? "THCL" : cbDestSheet.Text.Trim();
             s.DestStartCell = string.IsNullOrWhiteSpace(txtDestStart.Text) ? "A1" : txtDestStart.Text.Trim().Replace("$", "");

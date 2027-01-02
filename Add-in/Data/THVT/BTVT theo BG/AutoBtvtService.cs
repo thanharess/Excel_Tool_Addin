@@ -15,6 +15,7 @@ namespace ExcelTool2016.data
         // ================= SETTINGS =================
         public static AutoBtvtSettings LoadSettings()
         {
+            AutoBtvtSettings settings = null;
             try
             {
                 string path = GetSettingsPath();
@@ -22,11 +23,31 @@ namespace ExcelTool2016.data
                 {
                     var ser = new XmlSerializer(typeof(AutoBtvtSettings));
                     using (var fs = File.OpenRead(path))
-                        return (AutoBtvtSettings)ser.Deserialize(fs);
+                        settings = (AutoBtvtSettings)ser.Deserialize(fs);
                 }
             }
             catch { }
-            return new AutoBtvtSettings();
+
+            if (settings == null) settings = new AutoBtvtSettings();
+
+            // ===== Migration: nếu BtvtFilePath trỏ file ngoài → copy vào thư mục nội bộ =====
+            try
+            {
+                if (!string.IsNullOrWhiteSpace(settings.BtvtFilePath) &&
+                    File.Exists(settings.BtvtFilePath) &&
+                    !IsInsideBtvtTemplateFolder(settings.BtvtFilePath))
+                {
+                    string local = InstallBtvtTemplate(settings.BtvtFilePath);
+                    if (!string.IsNullOrEmpty(local))
+                    {
+                        settings.BtvtFilePath = local;
+                        SaveSettings(settings);
+                    }
+                }
+            }
+            catch { }
+
+            return settings;
         }
 
         public static void SaveSettings(AutoBtvtSettings s)
@@ -48,6 +69,64 @@ namespace ExcelTool2016.data
                 "ExcelTool2016");
             Directory.CreateDirectory(dir);
             return Path.Combine(dir, "AutoBtvtSettings.xml");
+        }
+
+        // ================= BTVT TEMPLATE STORAGE =================
+        public static string GetBtvtTemplateFolder()
+        {
+            string dir = Path.Combine(
+                Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData),
+                "ExcelTool2016", "BTVT");
+            Directory.CreateDirectory(dir);
+            return dir;
+        }
+
+        public static bool IsInsideBtvtTemplateFolder(string path)
+        {
+            if (string.IsNullOrWhiteSpace(path)) return false;
+            try
+            {
+                string folder = Path.GetFullPath(GetBtvtTemplateFolder()) + Path.DirectorySeparatorChar;
+                string full = Path.GetFullPath(path);
+                return full.StartsWith(folder, StringComparison.OrdinalIgnoreCase);
+            }
+            catch { return false; }
+        }
+
+        /// <summary>
+        /// Copy file BTVT từ srcPath vào thư mục nội bộ Add-in.
+        /// Xoá các file cũ khác trong folder. Trả về đường dẫn file nội bộ.
+        /// </summary>
+        public static string InstallBtvtTemplate(string srcPath)
+        {
+            if (string.IsNullOrWhiteSpace(srcPath) || !File.Exists(srcPath)) return "";
+            try
+            {
+                string folder = GetBtvtTemplateFolder();
+                string fileName = Path.GetFileName(srcPath);
+                if (string.IsNullOrWhiteSpace(fileName)) fileName = "BTVT_Template.xlsx";
+                string targetPath = Path.Combine(folder, fileName);
+
+                // Nếu trùng chính file nội bộ hiện có → không cần copy
+                if (string.Equals(Path.GetFullPath(srcPath), Path.GetFullPath(targetPath),
+                                  StringComparison.OrdinalIgnoreCase))
+                    return targetPath;
+
+                // Xoá các file cũ khác trong thư mục nội bộ
+                foreach (string old in Directory.GetFiles(folder))
+                {
+                    try
+                    {
+                        if (!string.Equals(old, targetPath, StringComparison.OrdinalIgnoreCase))
+                            File.Delete(old);
+                    }
+                    catch { }
+                }
+
+                File.Copy(srcPath, targetPath, true);
+                return targetPath;
+            }
+            catch { return ""; }
         }
 
         // ================= COM / COL HELPERS =================
@@ -101,7 +180,6 @@ namespace ExcelTool2016.data
         }
 
         // ================= NORMALIZE =================
-        // Bỏ toàn bộ khoảng trắng và các dấu phân cách để so khớp không phân biệt dấu cách
         public static string NormalizeForMatch(string text)
         {
             if (string.IsNullOrEmpty(text)) return "";
@@ -418,7 +496,7 @@ namespace ExcelTool2016.data
             catch { }
         }
 
-        // ================= 3b: PHÂN LOẠI CON LĂN (không phân biệt dấu cách) =================
+        // ================= 3b: PHÂN LOẠI CON LĂN =================
         public static string ClassifyRoller(QuoteItem item)
         {
             if (item == null) return "";
@@ -429,34 +507,27 @@ namespace ExcelTool2016.data
             string fNorm = NormalizeForMatch(f);
             string name = (item.Name ?? "").ToUpperInvariant();
 
-            // 1.1 → IM Roller
             if (v1.StartsWith("IMR")) return "IM Roller";
 
             bool hasRROf = v1.StartsWith("RROF");
             bool hasIsOf = v1.StartsWith("ISOF");
             bool hasRR = v1.StartsWith("RR") && !hasRROf;
 
-            // 2.1 → RR-RRR Roller
             if (hasRR && v2.StartsWith("RRR") && !v2.StartsWith("RRROF"))
                 return "RR-RRR Roller";
 
-            // 2.2 → RR-RRR OF Roller
             if (hasRROf && v2.StartsWith("RRROF"))
                 return "RR-RRR OF Roller";
 
-            // 2.3 → RR-IS OF Roller
             if ((hasRROf || hasIsOf) && (v2.Contains("RRROF") || v2.Contains("ISOF")))
                 return "RR-IS OF Roller";
 
-            // 1.2 / 1.3 / 1.4
             if (hasRROf || hasIsOf) return "RR OF Roller";
             if (hasRR) return "RR Roller";
 
-            // 3.1 / 3.2: theo công thức cột vị trí 4
             if (fNorm.Contains("2VLOOKUP")) return "CR Roller";
             if (fNorm.Contains("1VLOOKUP")) return "Guider Roller";
 
-            // Fallback theo tên vật tư
             if (name.Contains("IMR") || name.Contains("GIẢM CHẤN")) return "IM Roller";
             if (name.Contains("RR OF")) return "RR OF Roller";
             if (name.Contains("RR-RRR") || (name.Contains("RRR") && name.Contains("RR"))) return "RR-RRR Roller";
@@ -469,7 +540,7 @@ namespace ExcelTool2016.data
             return "CR Roller";
         }
 
-        // ================= 3c: ENDCAP / BEARING =================
+        // ================= 3c =================
         public static string ClassifyEndCap(QuoteItem item, AutoBtvtSettings s)
         {
             string name = (item.Name ?? "").ToUpperInvariant();
@@ -651,22 +722,25 @@ namespace ExcelTool2016.data
             catch { return null; }
         }
 
-        // ================= 2c =================
+        // ================= 2c: File đích luôn là file riêng (NewFile) =================
         public static Excel.Worksheet EnsureDestinationSheet(
             Excel.Application app, Excel.Workbook currentWb, AutoBtvtSettings s)
         {
             Excel.Workbook targetWb = null;
             try
             {
-                if (string.Equals(s.DestMode, "NewFile", StringComparison.OrdinalIgnoreCase)
-                    && !string.IsNullOrWhiteSpace(s.DestFilePath) && File.Exists(s.DestFilePath))
-                {
-                    foreach (Excel.Workbook wb in app.Workbooks)
-                        if (string.Equals(wb.FullName, s.DestFilePath, StringComparison.OrdinalIgnoreCase))
-                        { targetWb = wb; break; }
-                    if (targetWb == null) targetWb = app.Workbooks.Open(s.DestFilePath);
-                }
-                else targetWb = currentWb;
+                if (string.IsNullOrWhiteSpace(s.DestFilePath) || !File.Exists(s.DestFilePath))
+                    return null;
+
+                foreach (Excel.Workbook wb in app.Workbooks)
+                    if (string.Equals(wb.FullName, s.DestFilePath, StringComparison.OrdinalIgnoreCase))
+                    { targetWb = wb; break; }
+                if (targetWb == null) targetWb = app.Workbooks.Open(s.DestFilePath);
+
+                // File đích phải là file riêng, không được trùng file báo giá đang chạy
+                if (currentWb != null &&
+                    string.Equals(targetWb.FullName, currentWb.FullName, StringComparison.OrdinalIgnoreCase))
+                    return null;
 
                 Excel.Worksheet dst = null;
                 try { dst = (Excel.Worksheet)targetWb.Worksheets[s.DestSheetName]; }
@@ -708,7 +782,6 @@ namespace ExcelTool2016.data
             {
                 if (!item.IsSelected) continue;
 
-                // BƯỚC 6: mục không hợp lệ -> copy bảng mẫu
                 if (!item.IsValid)
                 {
                     if (s.CopyFallbackMissing)
@@ -889,7 +962,6 @@ namespace ExcelTool2016.data
             return max;
         }
 
-        // Placeholder Bước 5 – xử lý qua AutoBtvtFillDataForm
         private static void FillQuoteParameters(
             Excel.Worksheet dstWs, int dstRow, BtvtBlock blk, QuoteItem item, AutoBtvtSettings s)
         {
